@@ -192,13 +192,14 @@ Uniquement pour les administrateurs.
 
 4. Architecture des dossiers
 
-Je recommande une architecture modulaire inspirée du Domain-Driven Design (DDD).
+La structure retenue est une architecture modulaire inspirée du Domain-Driven Design (DDD), avec des modules métiers isolés et des couches applicatives distinctes.
 
 app/
 
 ├── Domain/
 │
 │   ├── Identity/
+│   │   └── Models/
 │   ├── Merchant/
 │   ├── Payment/
 │   ├── Provider/
@@ -211,6 +212,7 @@ app/
 ├── Application/
 │
 │   ├── Http/
+│   │   └── Controllers/
 │   ├── Console/
 │   ├── Jobs/
 │   ├── Events/
@@ -239,6 +241,8 @@ app/
 └── Core/
 
 Cette structure évite les dossiers gigantesques et permet de faire évoluer chaque domaine indépendamment.
+
+Les anciens dossiers génériques comme app/Http, app/Models et app/Providers ne sont plus utilisés comme emplacement principal ; ils ont été remplacés par des espaces plus explicites alignés sur les bounded contexts.
 
 5. Les Design Patterns
 

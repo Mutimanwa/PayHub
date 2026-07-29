@@ -11,50 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('users',function(Blueprint $table){
-
-$table->id();
-
-
-$table->foreignId('company_id')
-      ->nullable()
-      ->constrained()
-      ->cascadeOnDelete();
-
-
-$table->foreignId('role_id')
-      ->constrained();
-
-
-$table->string('first_name');
-
-
-$table->string('last_name');
-
-
-$table->string('email')
-      ->unique();
-
-
-$table->string('password');
-
-
-$table->enum('status',[
-    'active',
-    'inactive',
-    'blocked'
-])
-->default('active');
-
-
-$table->timestamp('last_login_at')
-      ->nullable();
-
-
-$table->timestamps();
-
-});
-
+  
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();
             $table->string('token');
@@ -76,7 +33,6 @@ $table->timestamps();
      */
     public function down(): void
     {
-        Schema::dropIfExists('users');
         Schema::dropIfExists('password_reset_tokens');
         Schema::dropIfExists('sessions');
     }
