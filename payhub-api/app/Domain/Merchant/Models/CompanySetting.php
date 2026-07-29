@@ -17,4 +17,9 @@ class CompanySetting extends Model
         'theme',
         'notifications_enabled',
     ];
+
+    public function company()
+    {
+        return $this->belongsTo(Company::class);
+    }
 }

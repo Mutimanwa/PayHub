@@ -79,13 +79,13 @@ Voici l'ordre exact que je recommande pour limiter les refactorisations :
 Étape	Module	Priorité
 ✅ 1	Architecture	Critique
 ✅ 2	Migrations	Critique
-3	Enums & Traits	Critique
-4	Models & Relations	Critique
-5	Repositories	Critique
-6	Authentification	Critique
-7	API Keys	Critique
-8	Entreprises	Critique
-9	Providers	Critique
+✅ 3 Enums & Traits	Critique
+✅ 4	Models & Relations	Critique
+✅ 5	Repositories	Critique
+✅ 6	Authentification	Critique
+✅ 7	API Keys	Critique
+✅ 8	Entreprises	Critique
+✅ 9	Providers	Critique
 10	Customers	Élevée
 11	Wallet	Critique
 12	Ledger	Critique

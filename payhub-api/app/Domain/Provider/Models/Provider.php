@@ -2,6 +2,7 @@
 
 namespace App\Domain\Provider\Models;
 
+use App\Shared\Enums\ProviderType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -23,4 +24,9 @@ class Provider extends Model
         'priority',
         'status',
     ];
+
+    public function payments()
+    {
+        return $this->hasMany(\App\Domain\Payment\Models\Payment::class);
+    }
 }

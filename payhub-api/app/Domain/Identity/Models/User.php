@@ -23,6 +23,9 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'company_id',
+        'role_id',
+        'status',
     ];
 
     /**
@@ -46,5 +49,20 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function role()
+    {
+        return $this->belongsTo(Role::class);
+    }
+
+    public function company()
+    {
+        return $this->belongsTo(\App\Domain\Merchant\Models\Company::class);
+    }
+
+    public function permissions()
+    {
+        return $this->role?->permissions();
     }
 }

@@ -2,12 +2,14 @@
 
 namespace App\Domain\Payment\Models;
 
+use App\Shared\Enums\PaymentStatus;
+use App\Shared\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Payment extends Model
 {
-    use SoftDeletes;
+    use HasUuid, SoftDeletes;
 
     protected $fillable = [
         'uuid',
@@ -36,4 +38,14 @@ class Payment extends Model
         'processing_time_ms',
         'paid_at',
     ];
+
+    public function company()
+    {
+        return $this->belongsTo(\App\Domain\Merchant\Models\Company::class);
+    }
+
+    public function provider()
+    {
+        return $this->belongsTo(\App\Domain\Provider\Models\Provider::class);
+    }
 }
