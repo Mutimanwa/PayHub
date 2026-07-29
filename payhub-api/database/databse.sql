@@ -289,6 +289,98 @@ CREATE TABLE provider_logs (
 );
 
 -- -----------------------------------------------------
+-- 7. TABLES COMPLEMENTAIRES 
+-- -----------------------------------------------------
+-- Paramètres spécifiques à une entreprise
+CREATE TABLE company_settings (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    company_id BIGINT UNSIGNED NOT NULL,
+    timezone VARCHAR(64) DEFAULT 'UTC',
+    currency VARCHAR(10) DEFAULT 'USD',
+    language VARCHAR(10) DEFAULT 'fr',
+    webhook_url VARCHAR(255) NULL,
+    callback_url VARCHAR(255) NULL,
+    theme VARCHAR(50) DEFAULT 'default',
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY(company_id) REFERENCES companies(id) ON DELETE CASCADE
+);
+
+-- Ligne d'éléments d'un paiement (panier, facturation)
+CREATE TABLE payment_items (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    payment_id BIGINT UNSIGNED NOT NULL,
+    description VARCHAR(255) NOT NULL,
+    quantity INT NOT NULL DEFAULT 1,
+    unit_price DECIMAL(15,2) NOT NULL,
+    total_price DECIMAL(15,2) NOT NULL,
+    metadata JSON NULL,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(payment_id) REFERENCES payments(id) ON DELETE CASCADE
+);
+
+-- Paires clé/valeur additionnelles pour un paiement (si besoin)
+CREATE TABLE payment_metadata (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    payment_id BIGINT UNSIGNED NOT NULL,
+    `key` VARCHAR(191) NOT NULL,
+    `value` TEXT NULL,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(payment_id) REFERENCES payments(id) ON DELETE CASCADE,
+    UNIQUE KEY uk_payment_meta (payment_id, `key`)
+);
+
+-- Notifications vers les entreprises / utilisateurs
+CREATE TABLE notifications (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    company_id BIGINT UNSIGNED NOT NULL,
+    payment_id BIGINT UNSIGNED NULL,
+    `type` VARCHAR(50) NOT NULL, -- email, sms, webhook, push
+    recipient VARCHAR(255) NOT NULL,
+    status ENUM('pending','sent','failed') DEFAULT 'pending',
+    sent_at TIMESTAMP NULL,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(company_id) REFERENCES companies(id),
+    FOREIGN KEY(payment_id) REFERENCES payments(id) ON DELETE SET NULL
+);
+
+CREATE TABLE notification_logs (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    notification_id BIGINT UNSIGNED NOT NULL,
+    attempt INT DEFAULT 1,
+    response_code INT NULL,
+    response_body TEXT NULL,
+    success BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(notification_id) REFERENCES notifications(id) ON DELETE CASCADE
+);
+
+-- Tentatives d'appel des webhooks fournisseurs (détail)
+CREATE TABLE webhook_attempts (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    provider_webhook_id BIGINT UNSIGNED NOT NULL,
+    attempt INT DEFAULT 1,
+    response_code INT NULL,
+    response_body TEXT NULL,
+    success BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(provider_webhook_id) REFERENCES provider_webhooks(id) ON DELETE CASCADE
+);
+
+-- Cache / pré-calcul des rapports
+CREATE TABLE reports_cache (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    company_id BIGINT UNSIGNED NULL,
+    report_type VARCHAR(100) NOT NULL,
+    params JSON NULL,
+    cached_data JSON NOT NULL,
+    generated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP NULL,
+    FOREIGN KEY(company_id) REFERENCES companies(id) ON DELETE SET NULL,
+    INDEX idx_reports_company (company_id, report_type)
+);
+
+-- -----------------------------------------------------
 -- DATA INITIALES
 -- -----------------------------------------------------
 INSERT INTO roles (name, description) VALUES
@@ -297,6 +389,45 @@ INSERT INTO roles (name, description) VALUES
 ('developer', 'Développeur API de l entreprise'),
 ('accountant', 'Gestionnaire financier'),
 ('viewer', 'Utilisateur en lecture seule');
+
+-- Permissions initiales
+INSERT INTO permissions (name, description) VALUES
+('create_payment', 'Créer des paiements'),
+('refund_payment', 'Effectuer des remboursements'),
+('create_api_key', 'Générer des clés API'),
+('view_reports', 'Consulter les rapports'),
+('manage_users', 'Gérer les utilisateurs'),
+('manage_providers', 'Gérer les fournisseurs de paiement'),
+('manage_webhooks', 'Gérer les webhooks'),
+('view_audit', 'Consulter le journal d audit'),
+('manage_notifications', 'Gérer les notifications');
+
+-- Mapping roles -> permissions
+-- super_admin : toutes les permissions
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r JOIN permissions p WHERE r.name = 'super_admin';
+
+-- merchant_admin : droits opérationnels pour commerçant
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r JOIN permissions p
+WHERE r.name = 'merchant_admin' AND p.name IN (
+    'create_payment','refund_payment','create_api_key','view_reports','manage_providers','manage_webhooks','manage_notifications'
+);
+
+-- developer : accès API / documentation / webhooks
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r JOIN permissions p
+WHERE r.name = 'developer' AND p.name IN ('create_api_key','view_reports','manage_webhooks');
+
+-- accountant : rapports et remboursements
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r JOIN permissions p
+WHERE r.name = 'accountant' AND p.name IN ('view_reports','refund_payment');
+
+-- viewer : lecture seule
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r JOIN permissions p
+WHERE r.name = 'viewer' AND p.name IN ('view_reports');
 
 INSERT INTO providers (name, slug, type, supports_refund) VALUES
 ('Orange Money', 'orange-money', 'mobile_money', FALSE),
