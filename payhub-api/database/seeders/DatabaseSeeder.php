@@ -12,47 +12,95 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
+
+            /*
+            |--------------------------------------------------------------------------
+            | Identity & Security
+            |--------------------------------------------------------------------------
+            */
+
             // Rôles et permissions
             RolePermissionSeeder::class,
-            
-            // Utilisateurs
-            UserSeeder::class,
-            
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Merchant Core
+            |--------------------------------------------------------------------------
+            */
+
             // Entreprises
             CompanySeeder::class,
-            
-            // Fournisseurs
+
+            // Utilisateurs liés aux entreprises
+            UserSeeder::class,
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Payment Providers
+            |--------------------------------------------------------------------------
+            */
+
+            // Fournisseurs externes
             ProviderSeeder::class,
-            
-            // Méthodes de paiement
+
+            // Moyens de paiement disponibles
             PaymentMethodSeeder::class,
-            
-            // Clients
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Customer Management
+            |--------------------------------------------------------------------------
+            */
+
             CustomerSeeder::class,
-            
-            // Paiements
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Payment Engine
+            |--------------------------------------------------------------------------
+            */
+
             PaymentSeeder::class,
-            
-            // Remboursements
+
             RefundSeeder::class,
-            
-            // Retraits
+
             PayoutSeeder::class,
-            
-            // Abonnements
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Subscription System
+            |--------------------------------------------------------------------------
+            */
+
             SubscriptionSeeder::class,
-            
-            // Webhooks
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Communication Layer
+            |--------------------------------------------------------------------------
+            */
+
             WebhookSeeder::class,
-            
-            // Notifications
+
             NotificationSeeder::class,
-            
-            // Fraude
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Security & Monitoring
+            |--------------------------------------------------------------------------
+            */
+
             FraudSeeder::class,
-            
-            // Audit
+
             AuditSeeder::class,
+
         ]);
     }
 }
