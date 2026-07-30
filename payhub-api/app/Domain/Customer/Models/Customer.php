@@ -1,11 +1,26 @@
 <?php
 
+/**
+ * Modèle représentant un client d'une entreprise
+ * Gère les informations des clients qui effectuent des paiements
+ */
 namespace App\Domain\Customer\Models;
 
+use App\Domain\Merchant\Models\Company;
+use App\Domain\Payment\Models\Payment;
+use App\Shared\Enums\CustomerStatus;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Customer extends Model
 {
+    use SoftDeletes;
+
+    /**
+     * Les attributs qui peuvent être assignés en masse
+     */
     protected $fillable = [
         'company_id',
         'first_name',
@@ -13,6 +28,155 @@ class Customer extends Model
         'email',
         'phone',
         'country',
+        'city',
+        'address',
+        'postal_code',
         'status',
+        'notes',
+        'metadata',
     ];
+
+    /**
+     * Les attributs qui doivent être castés
+     */
+    protected $casts = [
+        'status' => CustomerStatus::class,
+        'metadata' => 'array',
+    ];
+
+    /**
+     * Relation : Le client appartient à une entreprise
+     */
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    /**
+     * Relation : Le client a plusieurs paiements
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class, 'customer_email', 'email');
+    }
+
+    /**
+     * Raccourci pour obtenir le nom complet
+     */
+    public function getFullNameAttribute(): string
+    {
+        return trim($this->first_name . ' ' . $this->last_name);
+    }
+
+    /**
+     * Raccourci pour obtenir le statut label
+     */
+    public function getStatusLabelAttribute(): string
+    {
+        return $this->status?->label() ?? $this->status;
+    }
+
+    /**
+     * Vérifie si le client peut effectuer des paiements
+     */
+    public function canPay(): bool
+    {
+        return $this->status?->canPay() ?? false;
+    }
+
+    /**
+     * Active le client
+     */
+    public function activate(): void
+    {
+        $this->update(['status' => CustomerStatus::ACTIVE->value]);
+    }
+
+    /**
+     * Désactive le client
+     */
+    public function deactivate(): void
+    {
+        $this->update(['status' => CustomerStatus::INACTIVE->value]);
+    }
+
+    /**
+     * Bloque le client
+     */
+    public function block(): void
+    {
+        $this->update(['status' => CustomerStatus::BLOCKED->value]);
+    }
+
+    /**
+     * Récupère le nombre total de paiements du client
+     */
+    public function getTotalPaymentsAttribute(): int
+    {
+        return $this->payments()->count();
+    }
+
+    /**
+     * Récupère le montant total des paiements du client
+     */
+    public function getTotalSpentAttribute(): float
+    {
+        return $this->payments()
+            ->where('status', 'success')
+            ->sum('amount');
+    }
+
+    /**
+     * Récupère le dernier paiement du client
+     */
+    public function getLastPaymentAttribute(): ?Payment
+    {
+        return $this->payments()
+            ->where('status', 'success')
+            ->orderBy('created_at', 'desc')
+            ->first();
+    }
+
+    /**
+     * Scope : Filtrer les clients actifs
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('status', CustomerStatus::ACTIVE->value);
+    }
+
+    /**
+     * Scope : Filtrer par entreprise
+     */
+    public function scopeForCompany($query, int $companyId)
+    {
+        return $query->where('company_id', $companyId);
+    }
+
+    /**
+     * Scope : Rechercher par email
+     */
+    public function scopeByEmail($query, string $email)
+    {
+        return $query->where('email', $email);
+    }
+
+    /**
+     * Scope : Rechercher par téléphone
+     */
+    public function scopeByPhone($query, string $phone)
+    {
+        return $query->where('phone', $phone);
+    }
+
+    /**
+     * Scope : Recherche
+     */
+    public function scopeSearch($query, string $search)
+    {
+        return $query->where('first_name', 'LIKE', "%{$search}%")
+            ->orWhere('last_name', 'LIKE', "%{$search}%")
+            ->orWhere('email', 'LIKE', "%{$search}%")
+            ->orWhere('phone', 'LIKE', "%{$search}%");
+    }
 }
