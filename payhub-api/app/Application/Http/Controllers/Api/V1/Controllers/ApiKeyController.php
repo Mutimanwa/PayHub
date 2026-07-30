@@ -3,7 +3,7 @@
 /**
  * Contrôleur de gestion des clés API
  */
-namespace App\Application\Http\Controllers\Api\V1;
+namespace App\Application\Http\Controllers\Api\V1\Controllers;
 
 use App\Application\Http\Controllers\Controller;
 use App\Application\Http\Requests\ApiKey\CreateApiKeyRequest;

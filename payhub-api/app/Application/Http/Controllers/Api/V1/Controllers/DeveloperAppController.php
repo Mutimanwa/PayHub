@@ -3,7 +3,7 @@
 /**
  * Contrôleur du portail développeur
  */
-namespace App\Application\Http\Controllers\Api\V1;
+namespace App\Application\Http\Controllers\Api\V1\Controllers;
 
 use App\Application\Http\Controllers\Controller;
 use App\Domain\Developer\Models\DeveloperApp;
@@ -13,7 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-class DeveloperController extends Controller
+class DeveloperAppController extends Controller
 {
     public function __construct(
         private readonly DeveloperService $developerService

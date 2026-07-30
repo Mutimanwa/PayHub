@@ -3,7 +3,7 @@
 /**
  * Contrôleur de gestion des sessions de checkout
  */
-namespace App\Application\Http\Controllers\Api\V1;
+namespace App\Application\Http\Controllers\Api\V1\Controllers;
 
 use App\Application\Http\Controllers\Controller;
 use App\Domain\Checkout\Services\CheckoutService;

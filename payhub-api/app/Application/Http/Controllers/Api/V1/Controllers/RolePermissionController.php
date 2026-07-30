@@ -4,7 +4,7 @@
  * Contrôleur de gestion des rôles et permissions
  * @package App\Application\Http\Controllers\Api\V1
  */
-namespace App\Application\Http\Controllers\Api\V1;
+namespace App\Application\Http\Controllers\Api\V1\Controllers;
 
 use App\Application\Http\Controllers\Controller;
 use App\Application\Http\Requests\RolePermission\CreateRoleRequest;
