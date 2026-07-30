@@ -4,7 +4,7 @@
  * Calculateur de frais
  * Détermine la règle applicable et calcule les frais
  */
-namespace App\Domain\Fee\Services;
+namespace App\Domain\Fee\Calculators;
 
 use App\Domain\Fee\Models\FeeRule;
 use App\Domain\Fee\Repositories\FeeRepository;

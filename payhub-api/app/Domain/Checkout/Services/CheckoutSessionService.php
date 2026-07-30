@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-class CheckoutService
+class CheckoutSessionService
 {
     public function __construct(
         private readonly CheckoutRepository $checkoutRepository,

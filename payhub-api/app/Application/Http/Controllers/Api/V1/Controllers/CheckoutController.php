@@ -6,7 +6,7 @@
 namespace App\Application\Http\Controllers\Api\V1\Controllers;
 
 use App\Application\Http\Controllers\Controller;
-use App\Domain\Checkout\Services\CheckoutService;
+use App\Domain\Checkout\Services\CheckoutSessionService;
 use App\Domain\Merchant\Models\Company;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 class CheckoutController extends Controller
 {
     public function __construct(
-        private readonly CheckoutService $checkoutService
+        private readonly CheckoutSessionService $CheckoutSessionService
     ) {}
 
     /**
@@ -24,7 +24,7 @@ class CheckoutController extends Controller
     {
         $company = Company::findOrFail($companyId);
 
-        $session = $this->checkoutService->createSession($company, $request->all());
+        $session = $this->CheckoutSessionService->createSession($company, $request->all());
 
         return response()->json([
             'success' => true,
@@ -49,7 +49,7 @@ class CheckoutController extends Controller
      */
     public function show(string $token): JsonResponse
     {
-        $validation = $this->checkoutService->validateSession($token);
+        $validation = $this->CheckoutSessionService->validateSession($token);
 
         if (!$validation['valid']) {
             return response()->json([
@@ -88,7 +88,7 @@ class CheckoutController extends Controller
      */
     public function process(string $token): JsonResponse
     {
-        $result = $this->checkoutService->processSession($token);
+        $result = $this->CheckoutSessionService->processSession($token);
 
         if (!$result['success']) {
             return response()->json([
@@ -117,7 +117,7 @@ class CheckoutController extends Controller
      */
     public function cancel(Request $request, string $token): JsonResponse
     {
-        $result = $this->checkoutService->cancelSession(
+        $result = $this->CheckoutSessionService->cancelSession(
             $token,
             $request->input('reason')
         );
@@ -183,7 +183,7 @@ class CheckoutController extends Controller
     public function stats(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
-        $stats = $this->checkoutService->getStats($companyId);
+        $stats = $this->CheckoutSessionService->getStats($companyId);
 
         return response()->json([
             'success' => true,
