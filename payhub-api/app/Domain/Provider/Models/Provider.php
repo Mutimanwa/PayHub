@@ -1,15 +1,26 @@
 <?php
 
+/**
+ * Modèle représentant un fournisseur de paiement
+ * Exemple: Orange Money, Stripe, PayPal, etc.
+ */
 namespace App\Domain\Provider\Models;
 
+use App\Domain\Merchant\Models\Company;
+use App\Domain\Payment\Models\Payment;
+use App\Shared\Enums\ProviderStatus;
 use App\Shared\Enums\ProviderType;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Provider extends Model
 {
     use SoftDeletes;
 
+    /**
+     * Les attributs qui peuvent être assignés en masse
+     */
     protected $fillable = [
         'name',
         'slug',
@@ -25,8 +36,144 @@ class Provider extends Model
         'status',
     ];
 
-    public function payments()
+    /**
+     * Les attributs qui doivent être castés
+     */
+    protected $casts = [
+        'type' => ProviderType::class,
+        'status' => ProviderStatus::class,
+        'supports_refund' => 'boolean',
+        'supports_webhook' => 'boolean',
+        'supports_recurring' => 'boolean',
+        'config_schema' => 'array',
+        'priority' => 'integer',
+    ];
+
+    /**
+     * Les attributs qui doivent être cachés pour la sérialisation
+     */
+    protected $hidden = [
+        'deleted_at',
+    ];
+
+    /**
+     * Relation : Un fournisseur a plusieurs méthodes
+     */
+    public function methods(): HasMany
     {
-        return $this->hasMany(\App\Domain\Payment\Models\Payment::class);
+        return $this->hasMany(ProviderMethod::class);
+    }
+
+    /**
+     * Relation : Un fournisseur a plusieurs configurations d'entreprise
+     */
+    public function companyProviders(): HasMany
+    {
+        return $this->hasMany(CompanyProvider::class);
+    }
+
+    /**
+     * Relation : Un fournisseur a plusieurs paiements
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * Relation : Un fournisseur a plusieurs logs
+     */
+    public function logs(): HasMany
+    {
+        return $this->hasMany(ProviderLog::class);
+    }
+
+    /**
+     * Raccourci pour obtenir le type label
+     */
+    public function getTypeLabelAttribute(): string
+    {
+        return $this->type?->label() ?? $this->type;
+    }
+
+    /**
+     * Raccourci pour obtenir le statut label
+     */
+    public function getStatusLabelAttribute(): string
+    {
+        return $this->status?->label() ?? $this->status;
+    }
+
+    /**
+     * Vérifie si le fournisseur peut traiter des paiements
+     */
+    public function canProcessPayments(): bool
+    {
+        return $this->status?->canProcessPayments() ?? false;
+    }
+
+    /**
+     * Vérifie si le fournisseur supporte les remboursements
+     */
+    public function supportsRefund(): bool
+    {
+        return $this->supports_refund;
+    }
+
+    /**
+     * Vérifie si le fournisseur supporte les webhooks
+     */
+    public function supportsWebhook(): bool
+    {
+        return $this->supports_webhook;
+    }
+
+    /**
+     * Récupère la configuration par défaut pour ce fournisseur
+     */
+    public function getDefaultConfig(): array
+    {
+        return $this->config_schema ?? [];
+    }
+
+    /**
+     * Scope : Filtrer les fournisseurs actifs
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('status', ProviderStatus::ACTIVE->value);
+    }
+
+    /**
+     * Scope : Filtrer par type
+     */
+    public function scopeOfType($query, string $type)
+    {
+        return $query->where('type', $type);
+    }
+
+    /**
+     * Scope : Filtrer par support de remboursement
+     */
+    public function scopeSupportsRefund($query, bool $supports = true)
+    {
+        return $query->where('supports_refund', $supports);
+    }
+
+    /**
+     * Scope : Filtrer par support de webhook
+     */
+    public function scopeSupportsWebhook($query, bool $supports = true)
+    {
+        return $query->where('supports_webhook', $supports);
+    }
+
+    /**
+     * Scope : Rechercher par nom
+     */
+    public function scopeSearch($query, string $search)
+    {
+        return $query->where('name', 'LIKE', "%{$search}%")
+            ->orWhere('slug', 'LIKE', "%{$search}%");
     }
 }

@@ -100,3 +100,47 @@ Voici l'ordre exact que je recommande pour limiter les refactorisations :
 21	Fraude	Élevée
 22	Dashboard d'administration	Élevée
 23	Documentation API & SDK	Finale
+
+
+Fichiers créés :
+Shared/Enums/UserStatus.php
+
+Shared/Enums/ApiKeyStatus.php
+
+Shared/Enums/ApiKeyEnvironment.php
+
+Shared/Enums/PermissionEnum.php
+
+Domain/Identity/Models/Role.php (complet)
+
+Domain/Identity/Models/Permission.php (complet)
+
+Domain/Identity/Models/User.php (complet)
+
+Domain/Identity/Models/ApiKey.php (complet)
+
+Domain/Identity/Models/RefreshToken.php (complet)
+
+Domain/Identity/Repositories/UserRepository.php (complet)
+
+Domain/Identity/Repositories/RoleRepository.php (complet)
+
+Domain/Identity/Repositories/ApiKeyRepository.php (complet)
+
+Domain/Identity/Services/AuthService.php (complet)
+
+Domain/Identity/Services/TokenService.php (complet)
+
+Domain/Identity/Services/ApiKeyService.php (complet)
+
+Application/Http/Requests/Auth/RegisterRequest.php
+
+Application/Http/Requests/Auth/LoginRequest.php
+
+Application/Http/Controllers/Api/V1/AuthController.php
+
+Application/Http/Controllers/Api/V1/ApiKeyController.php
+
+Application/Http/Resources/UserResource.php
+
+Application/Http/Resources/ApiKeyResource.php

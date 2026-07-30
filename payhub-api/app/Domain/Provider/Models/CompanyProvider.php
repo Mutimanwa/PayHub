@@ -1,11 +1,24 @@
 <?php
 
+/**
+ * Modèle représentant la configuration d'un fournisseur pour une entreprise
+ * Permet à une entreprise de configurer un fournisseur avec ses propres identifiants
+ */
 namespace App\Domain\Provider\Models;
 
+use App\Domain\Merchant\Models\Company;
+use App\Shared\Enums\ProviderHealthStatus;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CompanyProvider extends Model
 {
+    use SoftDeletes;
+
+    /**
+     * Les attributs qui peuvent être assignés en masse
+     */
     protected $fillable = [
         'company_id',
         'provider_id',
@@ -18,4 +31,135 @@ class CompanyProvider extends Model
         'last_health_check',
         'health_status',
     ];
+
+    /**
+     * Les attributs qui doivent être castés
+     */
+    protected $casts = [
+        'credentials' => 'encrypted:array',
+        'mode' => 'string',
+        'status' => 'string',
+        'is_default' => 'boolean',
+        'last_health_check' => 'datetime',
+        'health_status' => ProviderHealthStatus::class,
+        'priority' => 'integer',
+        'fallback_priority' => 'integer',
+    ];
+
+    /**
+     * Les attributs qui doivent être cachés pour la sérialisation
+     */
+    protected $hidden = [
+        'credentials',
+    ];
+
+    /**
+     * Relation : La configuration appartient à une entreprise
+     */
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    /**
+     * Relation : La configuration appartient à un fournisseur
+     */
+    public function provider(): BelongsTo
+    {
+        return $this->belongsTo(Provider::class);
+    }
+
+    /**
+     * Relation : La configuration a des identifiants détaillés
+     */
+    public function credentialsDetail(): BelongsTo
+    {
+        return $this->hasOne(ProviderCredential::class);
+    }
+
+    /**
+     * Vérifie si la configuration est active
+     */
+    public function isActive(): bool
+    {
+        return $this->status === 'active' && $this->provider?->canProcessPayments();
+    }
+
+    /**
+     * Vérifie si le fournisseur est disponible
+     */
+    public function isAvailable(): bool
+    {
+        return $this->health_status?->isAvailable() ?? false;
+    }
+
+    /**
+     * Récupère une valeur de configuration
+     */
+    public function getCredential(string $key, $default = null)
+    {
+        return $this->credentials[$key] ?? $default;
+    }
+
+    /**
+     * Met à jour la configuration
+     */
+    public function updateCredentials(array $credentials): void
+    {
+        $this->update(['credentials' => $credentials]);
+    }
+
+    /**
+     * Met à jour le statut de santé
+     */
+    public function updateHealthStatus(ProviderHealthStatus $status): void
+    {
+        $this->update([
+            'health_status' => $status,
+            'last_health_check' => now(),
+        ]);
+    }
+
+    /**
+     * Récupère le statut de santé label
+     */
+    public function getHealthStatusLabelAttribute(): string
+    {
+        return $this->health_status?->label() ?? $this->health_status;
+    }
+
+    /**
+     * Scope : Filtrer les configurations actives
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('status', 'active');
+    }
+
+    /**
+     * Scope : Filtrer par défaut
+     */
+    public function scopeDefault($query)
+    {
+        return $query->where('is_default', true);
+    }
+
+    /**
+     * Scope : Filtrer par priorité
+     */
+    public function scopeOrderedByPriority($query)
+    {
+        return $query->orderBy('priority', 'asc');
+    }
+
+    /**
+     * Scope : Filtrer les fournisseurs disponibles
+     */
+    public function scopeAvailable($query)
+    {
+        return $query->whereIn('health_status', [
+            ProviderHealthStatus::HEALTHY->value,
+            ProviderHealthStatus::DEGRADED->value,
+        ]);
+    }
 }

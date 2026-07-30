@@ -1,11 +1,19 @@
 <?php
 
+/**
+ * Modèle représentant les paramètres d'une entreprise
+ */
 namespace App\Domain\Merchant\Models;
 
+use App\Domain\Provider\Models\Provider;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CompanySetting extends Model
 {
+    /**
+     * Les attributs qui peuvent être assignés en masse
+     */
     protected $fillable = [
         'company_id',
         'timezone',
@@ -18,8 +26,58 @@ class CompanySetting extends Model
         'notifications_enabled',
     ];
 
-    public function company()
+    /**
+     * Les attributs qui doivent être castés
+     */
+    protected $casts = [
+        'notifications_enabled' => 'boolean',
+    ];
+
+    /**
+     * Relation : Les paramètres appartiennent à une entreprise
+     */
+    public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+
+    /**
+     * Relation : Les paramètres peuvent avoir un fournisseur par défaut
+     */
+    public function defaultProvider(): BelongsTo
+    {
+        return $this->belongsTo(Provider::class, 'default_provider_id');
+    }
+
+    /**
+     * Vérifie si les notifications sont activées
+     */
+    public function areNotificationsEnabled(): bool
+    {
+        return $this->notifications_enabled;
+    }
+
+    /**
+     * Récupère le fuseau horaire configuré
+     */
+    public function getTimezone(): string
+    {
+        return $this->timezone ?? config('app.timezone');
+    }
+
+    /**
+     * Récupère la devise configurée
+     */
+    public function getCurrency(): string
+    {
+        return $this->currency ?? 'EUR';
+    }
+
+    /**
+     * Récupère la langue configurée
+     */
+    public function getLanguage(): string
+    {
+        return $this->language ?? config('app.locale');
     }
 }

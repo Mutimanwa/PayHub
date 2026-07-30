@@ -1,0 +1,186 @@
+<?php
+
+/**
+ * Modèle représentant une clé API
+ * Une clé API permet à une entreprise d'authentifier ses requêtes
+ */
+namespace App\Domain\Identity\Models;
+
+use App\Domain\Merchant\Models\Company;
+use App\Shared\Enums\ApiKeyEnvironment;
+use App\Shared\Enums\ApiKeyStatus;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class ApiKey extends Model
+{
+    use SoftDeletes;
+
+    /**
+     * Les attributs qui peuvent être assignés en masse
+     */
+    protected $fillable = [
+        'company_id',
+        'name',
+        'public_key',
+        'secret_hash',
+        'secret_last_four',
+        'environment',
+        'status',
+        'last_used_at',
+        'last_rotated_at',
+        'rotated_from_id',
+        'ip_whitelist',
+        'permissions',
+        'rate_limit',
+        'expires_at',
+    ];
+
+    /**
+     * Les attributs qui doivent être cachés pour la sérialisation
+     */
+    protected $hidden = [
+        'secret_hash',
+    ];
+
+    /**
+     * Les attributs qui doivent être castés
+     */
+    protected $casts = [
+        'ip_whitelist' => 'array',
+        'permissions' => 'array',
+        'last_used_at' => 'datetime',
+        'last_rotated_at' => 'datetime',
+        'expires_at' => 'datetime',
+        'rate_limit' => 'integer',
+    ];
+
+    /**
+     * Relation : Une clé API appartient à une entreprise
+     */
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    /**
+     * Relation : Une clé API peut avoir été créée à partir d'une autre (rotation)
+     */
+    public function rotatedFrom(): BelongsTo
+    {
+        return $this->belongsTo(ApiKey::class, 'rotated_from_id');
+    }
+
+    /**
+     * Vérifie si la clé API est active
+     */
+    public function isActive(): bool
+    {
+        $status = ApiKeyStatus::tryFrom($this->status);
+        
+        if (!$status || !$status->isActive()) {
+            return false;
+        }
+        
+        // Vérifier si la clé a expiré
+        if ($this->expires_at && $this->expires_at->isPast()) {
+            return false;
+        }
+        
+        return true;
+    }
+
+    /**
+     * Vérifie si l'IP est autorisée
+     */
+    public function isIpAllowed(string $ip): bool
+    {
+        if (empty($this->ip_whitelist)) {
+            return true;
+        }
+        
+        return in_array($ip, $this->ip_whitelist);
+    }
+
+    /**
+     * Met à jour la date de dernière utilisation
+     */
+    public function markAsUsed(): void
+    {
+        $this->update(['last_used_at' => now()]);
+    }
+
+    /**
+     * Génère une nouvelle clé secrète pour rotation
+     */
+    public function rotate(string $newSecretHash, string $newSecretLastFour): ApiKey
+    {
+        $newKey = $this->replicate();
+        $newKey->secret_hash = $newSecretHash;
+        $newKey->secret_last_four = $newSecretLastFour;
+        $newKey->last_rotated_at = now();
+        $newKey->rotated_from_id = $this->id;
+        $newKey->status = ApiKeyStatus::ACTIVE->value;
+        
+        // Désactiver l'ancienne clé
+        $this->status = ApiKeyStatus::REVOKED->value;
+        $this->save();
+        
+        $newKey->save();
+        
+        return $newKey;
+    }
+
+    /**
+     * Révoke la clé API
+     */
+    public function revoke(): void
+    {
+        $this->status = ApiKeyStatus::REVOKED->value;
+        $this->save();
+    }
+
+    /**
+     * Retourne l'environnement label
+     */
+    public function getEnvironmentLabelAttribute(): string
+    {
+        return ApiKeyEnvironment::tryFrom($this->environment)?->label() ?? $this->environment;
+    }
+
+    /**
+     * Retourne le statut label
+     */
+    public function getStatusLabelAttribute(): string
+    {
+        return ApiKeyStatus::tryFrom($this->status)?->label() ?? $this->status;
+    }
+
+    /**
+     * Scope : Filtrer les clés actives
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('status', ApiKeyStatus::ACTIVE->value);
+    }
+
+    /**
+     * Scope : Filtrer par environnement
+     */
+    public function scopeEnvironment($query, string $environment)
+    {
+        return $query->where('environment', $environment);
+    }
+
+    /**
+     * Scope : Filtrer les clés non expirées
+     */
+    public function scopeNotExpired($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('expires_at')
+              ->orWhere('expires_at', '>', now());
+        });
+    }
+}
