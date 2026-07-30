@@ -1,16 +1,30 @@
 <?php
 
+/**
+ * Modèle principal représentant un paiement
+ * C'est le cœur du système, toutes les transactions passent par ici
+ */
 namespace App\Domain\Payment\Models;
 
+use App\Domain\Merchant\Models\Company;
+use App\Domain\Provider\Models\Provider;
+use App\Domain\Refund\Models\Refund;
+use App\Domain\Wallet\Models\WalletTransaction;
+use App\Shared\Enums\PaymentEnvironment;
 use App\Shared\Enums\PaymentStatus;
 use App\Shared\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Payment extends Model
 {
     use HasUuid, SoftDeletes;
 
+    /**
+     * Les attributs qui peuvent être assignés en masse
+     */
     protected $fillable = [
         'uuid',
         'company_id',
@@ -39,13 +53,253 @@ class Payment extends Model
         'paid_at',
     ];
 
-    public function company()
+    /**
+     * Les attributs qui doivent être castés
+     */
+    protected $casts = [
+        'status' => PaymentStatus::class,
+        'environment' => PaymentEnvironment::class,
+        'metadata' => 'array',
+        'amount' => 'decimal:2',
+        'fee' => 'decimal:2',
+        'net_amount' => 'decimal:2',
+        'expires_at' => 'datetime',
+        'paid_at' => 'datetime',
+        'processing_time_ms' => 'integer',
+    ];
+
+    /**
+     * Les attributs qui doivent être cachés pour la sérialisation
+     */
+    protected $hidden = [
+        'idempotency_key',
+        'deleted_at',
+    ];
+
+    /**
+     * Relation : Le paiement appartient à une entreprise
+     */
+    public function company(): BelongsTo
     {
-        return $this->belongsTo(\App\Domain\Merchant\Models\Company::class);
+        return $this->belongsTo(Company::class);
     }
 
-    public function provider()
+    /**
+     * Relation : Le paiement appartient à un fournisseur
+     */
+    public function provider(): BelongsTo
     {
-        return $this->belongsTo(\App\Domain\Provider\Models\Provider::class);
+        return $this->belongsTo(Provider::class);
+    }
+
+    /**
+     * Relation : Le paiement utilise une méthode de paiement
+     */
+    public function paymentMethod(): BelongsTo
+    {
+        return $this->belongsTo(PaymentMethod::class);
+    }
+
+    /**
+     * Relation : Le paiement a plusieurs articles
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(PaymentItem::class);
+    }
+
+    /**
+     * Relation : Le paiement a plusieurs métadonnées
+     */
+    public function metadataItems(): HasMany
+    {
+        return $this->hasMany(PaymentMetadata::class);
+    }
+
+    /**
+     * Relation : Le paiement a un historique de statuts
+     */
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(PaymentStatusHistory::class);
+    }
+
+    /**
+     * Relation : Le paiement a plusieurs remboursements
+     */
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
+    }
+
+    /**
+     * Relation : Le paiement a plusieurs transactions de wallet
+     */
+    public function walletTransactions(): HasMany
+    {
+        return $this->hasMany(WalletTransaction::class);
+    }
+
+    /**
+     * Relation : Le paiement a plusieurs splits
+     */
+    public function splits(): HasMany
+    {
+        return $this->hasMany(PaymentSplit::class);
+    }
+
+    /**
+     * Raccourci pour obtenir le statut label
+     */
+    public function getStatusLabelAttribute(): string
+    {
+        return $this->status?->label() ?? $this->status;
+    }
+
+    /**
+     * Raccourci pour obtenir l'environnement label
+     */
+    public function getEnvironmentLabelAttribute(): string
+    {
+        return $this->environment?->label() ?? $this->environment;
+    }
+
+    /**
+     * Vérifie si le paiement est terminé
+     */
+    public function isFinal(): bool
+    {
+        return $this->status?->isFinal() ?? false;
+    }
+
+    /**
+     * Vérifie si le paiement peut être remboursé
+     */
+    public function canBeRefunded(): bool
+    {
+        return $this->status?->canBeRefunded() ?? false;
+    }
+
+    /**
+     * Vérifie si le paiement peut être annulé
+     */
+    public function canBeCancelled(): bool
+    {
+        return $this->status?->canBeCancelled() ?? false;
+    }
+
+    /**
+     * Vérifie si le paiement est en cours de traitement
+     */
+    public function isProcessing(): bool
+    {
+        return $this->status?->isProcessing() ?? false;
+    }
+
+    /**
+     * Transitionne vers un nouveau statut
+     */
+    public function transitionTo(PaymentStatus $newStatus, string $reason = null): bool
+    {
+        // Vérifier que la transition est valide
+        if (!$this->status->canTransitionTo($newStatus)) {
+            return false;
+        }
+
+        // Créer l'historique
+        $this->statusHistories()->create([
+            'old_status' => $this->status->value,
+            'new_status' => $newStatus->value,
+            'reason' => $reason,
+        ]);
+
+        // Mettre à jour le statut
+        $this->status = $newStatus;
+
+        // Si le paiement est réussi, enregistrer la date
+        if ($newStatus === PaymentStatus::SUCCESS) {
+            $this->paid_at = now();
+        }
+
+        $this->save();
+
+        return true;
+    }
+
+    /**
+     * Calcule le montant total des articles
+     */
+    public function getItemsTotalAttribute(): float
+    {
+        return $this->items->sum('total_price');
+    }
+
+    /**
+     * Vérifie si le paiement est en sandbox
+     */
+    public function isSandbox(): bool
+    {
+        return $this->environment?->isSandbox() ?? false;
+    }
+
+    /**
+     * Scope : Filtrer les paiements réussis
+     */
+    public function scopeSuccessful($query)
+    {
+        return $query->where('status', PaymentStatus::SUCCESS->value);
+    }
+
+    /**
+     * Scope : Filtrer les paiements en attente
+     */
+    public function scopePending($query)
+    {
+        return $query->whereIn('status', [
+            PaymentStatus::CREATED->value,
+            PaymentStatus::VALIDATING->value,
+            PaymentStatus::PENDING->value,
+            PaymentStatus::PROCESSING->value,
+        ]);
+    }
+
+    /**
+     * Scope : Filtrer les paiements par période
+     */
+    public function scopeBetweenDates($query, string $start, string $end)
+    {
+        return $query->whereBetween('created_at', [$start, $end]);
+    }
+
+    /**
+     * Scope : Filtrer par entreprise
+     */
+    public function scopeForCompany($query, int $companyId)
+    {
+        return $query->where('company_id', $companyId);
+    }
+
+    /**
+     * Scope : Filtrer par référence externe
+     */
+    public function scopeByExternalReference($query, string $reference)
+    {
+        return $query->where('external_reference', $reference);
+    }
+
+    /**
+     * Scope : Filtrer par client
+     */
+    public function scopeByCustomerEmail($query, string $email)
+    {
+        return $query->where('customer_email', $email);
+    }
+
+    /**
+     * Scope : Filtrer par fournisseur
+     */
+    public function scopeByProvider($query, int $providerId)
+    {
+        return $query->where('provider_id', $providerId);
     }
 }
