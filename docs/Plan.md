@@ -144,3 +144,14 @@ Application/Http/Controllers/Api/V1/ApiKeyController.php
 Application/Http/Resources/UserResource.php
 
 Application/Http/Resources/ApiKeyResource.php
+
+
+Tests - Tests unitaires et fonctionnels
+
+Documentation Swagger/OpenAPI - Générer la documentation complète
+
+Configuration finale - Fichiers de configuration
+
+Lancement du projet - Instructions de déploiement
+
+Commandes Artisan - Commandes personnalisées
