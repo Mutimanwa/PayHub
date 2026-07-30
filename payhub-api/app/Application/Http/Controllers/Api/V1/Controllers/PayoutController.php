@@ -1,33 +1,141 @@
 <?php
 
-namespace App\Application\Http\Controllers;
+/**
+ * Contrôleur de gestion des retraits
+ */
+namespace App\Application\Http\Controllers\Api\V1;
 
+use App\Application\Http\Controllers\Controller;
+use App\Application\Http\Requests\Payout\CancelPayoutRequest;
+use App\Application\Http\Requests\Payout\CreatePayoutRequest;
+use App\Application\Http\Resources\PayoutResource;
+use App\Domain\Merchant\Models\Company;
+use App\Domain\Payout\Models\Payout;
 use App\Domain\Payout\Services\PayoutService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class PayoutController extends Controller
 {
-    public function __construct(private readonly PayoutService $payoutService)
-    {
-    }
+    public function __construct(
+        private readonly PayoutService $payoutService
+    ) {}
 
-    public function index(int $companyId)
+    /**
+     * Liste les retraits d'une entreprise
+     */
+    public function index(int $companyId, Request $request): JsonResponse
     {
-        return response()->json($this->payoutService->listPayouts($companyId));
-    }
+        $company = Company::findOrFail($companyId);
+        $perPage = $request->input('per_page', 15);
 
-    public function store(Request $request, int $companyId)
-    {
-        $data = $request->validate([
-            'amount' => ['required', 'numeric'],
-            'currency' => ['nullable', 'string'],
-            'status' => ['nullable', 'string'],
-            'provider_payout_id' => ['nullable', 'string'],
+        $payouts = $this->payoutService->getPayoutsForCompany($companyId, $perPage);
+
+        return response()->json([
+            'success' => true,
+            'data' => PayoutResource::collection($payouts),
+            'meta' => [
+                'current_page' => $payouts->currentPage(),
+                'last_page' => $payouts->lastPage(),
+                'per_page' => $payouts->perPage(),
+                'total' => $payouts->total(),
+            ],
         ]);
+    }
 
-        $data['company_id'] = $companyId;
-        $payout = $this->payoutService->createPayout($data);
+    /**
+     * Crée un nouveau retrait
+     */
+    public function store(CreatePayoutRequest $request, int $companyId): JsonResponse
+    {
+        $company = Company::findOrFail($companyId);
+        $payout = $this->payoutService->createPayout($company, $request->validated());
 
-        return response()->json(['payout' => $payout], 201);
+        return response()->json([
+            'success' => true,
+            'message' => 'Retrait créé avec succès.',
+            'data' => new PayoutResource($payout),
+        ], 201);
+    }
+
+    /**
+     * Affiche les détails d'un retrait
+     */
+    public function show(int $companyId, int $payoutId): JsonResponse
+    {
+        $company = Company::findOrFail($companyId);
+        $payout = Payout::where('company_id', $companyId)
+            ->findOrFail($payoutId);
+
+        return response()->json([
+            'success' => true,
+            'data' => new PayoutResource($payout),
+        ]);
+    }
+
+    /**
+     * Traite un retrait
+     */
+    public function process(int $companyId, int $payoutId): JsonResponse
+    {
+        $company = Company::findOrFail($companyId);
+        $payout = Payout::where('company_id', $companyId)
+            ->findOrFail($payoutId);
+
+        $payout = $this->payoutService->processPayout($payout);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Retrait en cours de traitement.',
+            'data' => new PayoutResource($payout),
+        ]);
+    }
+
+    /**
+     * Annule un retrait
+     */
+    public function cancel(CancelPayoutRequest $request, int $companyId, int $payoutId): JsonResponse
+    {
+        $company = Company::findOrFail($companyId);
+        $payout = Payout::where('company_id', $companyId)
+            ->findOrFail($payoutId);
+
+        $payout = $this->payoutService->cancelPayout($payout);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Retrait annulé avec succès.',
+            'data' => new PayoutResource($payout),
+        ]);
+    }
+
+    /**
+     * Récupère les statistiques des retraits
+     */
+    public function stats(int $companyId): JsonResponse
+    {
+        $company = Company::findOrFail($companyId);
+        $stats = $this->payoutService->getStatsForCompany($companyId);
+
+        return response()->json([
+            'success' => true,
+            'data' => $stats,
+        ]);
+    }
+
+    /**
+     * Récupère les statistiques mensuelles des retraits
+     */
+    public function monthlyStats(int $companyId, Request $request): JsonResponse
+    {
+        $company = Company::findOrFail($companyId);
+        $months = $request->input('months', 12);
+
+        $stats = $this->payoutService->getMonthlyStats($companyId, $months);
+
+        return response()->json([
+            'success' => true,
+            'data' => $stats,
+        ]);
     }
 }
