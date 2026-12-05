@@ -9,8 +9,8 @@ set -uo pipefail
 LOG_FILE="$(mktemp)"
 trap 'rm -f "$LOG_FILE"' EXIT
 
-"$@" > >(tee "$LOG_FILE") 2>&1
-STATUS=$?
+"$@" 2>&1 | tee "$LOG_FILE"
+STATUS=${PIPESTATUS[0]}
 
 if [ "$STATUS" -ne 0 ] && [ -n "${GITHUB_ACTIONS:-}" ]; then
     # Échappement du protocole workflow-command de GitHub Actions.

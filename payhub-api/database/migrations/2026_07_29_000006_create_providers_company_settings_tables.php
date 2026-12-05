@@ -41,7 +41,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('company_id')->constrained()->cascadeOnDelete();
             $table->foreignId('provider_id')->constrained()->cascadeOnDelete();
-            $table->json('credentials')->nullable();
+            $table->text('credentials')->nullable(); // ciphertext Laravel encrypted:array (non-JSON)
             $table->string('mode', 50)->default('sandbox');
             $table->string('status', 50)->default('active');
             $table->integer('priority')->default(0);
@@ -64,7 +64,7 @@ return new class extends Migration
             $table->text('api_secret')->nullable();
             $table->text('webhook_secret')->nullable();
             $table->string('merchant_id')->nullable();
-            $table->json('additional_config')->nullable();
+            $table->text('additional_config')->nullable(); // ciphertext Laravel encrypted:array (non-JSON)
             $table->timestamps();
         });
 
