@@ -64,7 +64,7 @@ jobs:
           test "$(php artisan route:list --path=api/v1 --json | php -r 'echo count(json_decode(stream_get_contents(STDIN), true));')" -ge 189
 
       - name: Exécuter la suite de tests (SQLite en mémoire)
-        run: php artisan test --without-tty
+        run: ./scripts/ci-step.sh php artisan test --without-tty
 
   tests-mysql:
     name: Migrations & Tests MySQL 8.0
@@ -121,7 +121,7 @@ jobs:
           php artisan key:generate --ansi
 
       - name: Migrations et seeders sur MySQL 8.0 (ONLY_FULL_GROUP_BY actif)
-        run: php artisan migrate:fresh --seed --force
+        run: ./scripts/ci-step.sh php artisan migrate:fresh --seed --force
 
       - name: Exécuter la suite de tests sur MySQL 8.0
-        run: php artisan test --without-tty
+        run: ./scripts/ci-step.sh php artisan test --without-tty
