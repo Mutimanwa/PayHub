@@ -18,18 +18,12 @@ class PaymentMethodSeeder extends Seeder
         ];
 
         foreach ($methods as $method) {
-            PaymentMethod::firstOrCreate(
+            PaymentMethod::updateOrCreate(
                 ['code' => $method['code']],
-                [
-                    'company_id' => 1,
-                    'name' => $method['name'],
-                    'code' => $method['code'],
-                    'type' => $method['type'],
-                    'is_active' => true,
-                ]
+                array_merge($method, ['company_id' => null, 'is_active' => true])
             );
         }
 
-        $this->command->info('Méthodes de paiement créées avec succès.');
+        $this->command?->info('Moyens de paiement globaux synchronisés.');
     }
 }

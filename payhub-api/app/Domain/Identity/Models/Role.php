@@ -4,14 +4,18 @@
  * Modèle représentant un rôle dans le système
  * Un rôle est un ensemble de permissions assigné à un utilisateur
  */
+
 namespace App\Domain\Identity\Models;
 
-use App\Shared\Traits\HasTimestamps;
+use Database\Factories\RoleFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Role extends Model
 {
+    use HasFactory;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -65,6 +69,7 @@ class Role extends Model
     public function hasAllPermissions(array $permissionNames): bool
     {
         $count = $this->permissions()->whereIn('name', $permissionNames)->count();
+
         return $count === count($permissionNames);
     }
 
@@ -82,5 +87,13 @@ class Role extends Model
     public function scopeByName($query, string $name)
     {
         return $query->where('name', $name);
+    }
+
+    /**
+     * Résout la factory associée (modèles hors App\Models).
+     */
+    protected static function newFactory(): RoleFactory
+    {
+        return RoleFactory::new();
     }
 }

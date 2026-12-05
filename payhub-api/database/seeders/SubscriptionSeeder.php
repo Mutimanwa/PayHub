@@ -2,7 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
+use App\Domain\Payment\Models\PaymentMethod;
+use App\Domain\Provider\Models\Provider;
 use App\Domain\Subscription\Models\Subscription;
 use App\Domain\Subscription\Models\SubscriptionInvoice;
 use App\Shared\Enums\SubscriptionInterval;
@@ -14,6 +17,13 @@ class SubscriptionSeeder extends Seeder
 {
     public function run(): void
     {
+        $company = Company::where('email', 'company@payhub.com')->first();
+        if (! $company) {
+            return;
+        }
+        $stripeId = Provider::where('slug', 'stripe')->value('id');
+        $cardMethodId = PaymentMethod::where('code', 'card')->value('id');
+
         $plans = [
             ['id' => 'basic', 'name' => 'Basic Plan', 'amount' => 9.99],
             ['id' => 'pro', 'name' => 'Pro Plan', 'amount' => 29.99],
@@ -40,26 +50,26 @@ class SubscriptionSeeder extends Seeder
 
             $payment = Payment::create([
                 'uuid' => (string) Str::uuid(),
-                'company_id' => 1,
-                'provider_id' => 3, // Stripe
-                'payment_method_id' => 1,
-                'reference' => 'pay_sub_' . Str::upper(Str::random(8)),
+                'company_id' => $company->id,
+                'provider_id' => $stripeId,
+                'payment_method_id' => $cardMethodId,
+                'reference' => 'pay_sub_'.Str::upper(Str::random(10)).'_'.$i,
                 'amount' => $plan['amount'],
                 'fee' => round($plan['amount'] * 0.025 + 0.30, 2),
                 'net_amount' => round($plan['amount'] - ($plan['amount'] * 0.025 + 0.30), 2),
                 'currency' => 'EUR',
                 'environment' => 'sandbox',
                 'status' => 'success',
-                'customer_name' => 'Client Abonné ' . $i,
+                'customer_name' => 'Client Abonné '.$i,
                 'customer_email' => "subscriber{$i}@example.com",
                 'paid_at' => now()->subDays(rand(1, 60)),
                 'created_at' => now()->subDays(rand(1, 60)),
             ]);
 
             $subscription = Subscription::create([
-                'company_id' => 1,
+                'company_id' => $company->id,
                 'payment_id' => $payment->id,
-                'customer_id' => 'cust_' . Str::random(16),
+                'customer_id' => 'cust_'.Str::random(16),
                 'plan_id' => $plan['id'],
                 'plan_name' => $plan['name'],
                 'amount' => $plan['amount'],
@@ -68,14 +78,14 @@ class SubscriptionSeeder extends Seeder
                 'interval_count' => 1,
                 'status' => $status,
                 'starts_at' => now()->subDays(rand(10, 60)),
-                'expires_at' => $status === SubscriptionStatus::ACTIVE->value 
-                    ? now()->addMonths(rand(1, 12)) 
+                'expires_at' => $status === SubscriptionStatus::ACTIVE->value
+                    ? now()->addMonths(rand(1, 12))
                     : null,
-                'cancelled_at' => $status === SubscriptionStatus::CANCELLED->value 
-                    ? now()->subDays(rand(1, 10)) 
+                'cancelled_at' => $status === SubscriptionStatus::CANCELLED->value
+                    ? now()->subDays(rand(1, 10))
                     : null,
-                'trial_ends_at' => $status === SubscriptionStatus::TRIAL->value 
-                    ? now()->addDays(rand(1, 14)) 
+                'trial_ends_at' => $status === SubscriptionStatus::TRIAL->value
+                    ? now()->addDays(rand(1, 14))
                     : null,
                 'metadata' => ['seeded' => true],
             ]);
@@ -85,7 +95,7 @@ class SubscriptionSeeder extends Seeder
                 SubscriptionInvoice::create([
                     'subscription_id' => $subscription->id,
                     'payment_id' => null,
-                    'invoice_number' => 'INV-' . date('Y') . '-' . str_pad(rand(1, 99999), 5, '0', STR_PAD_LEFT),
+                    'invoice_number' => 'INV-'.date('Y').'-'.Str::upper(Str::random(8)).'-'.$i.$j,
                     'amount' => $plan['amount'],
                     'currency' => 'EUR',
                     'status' => $j === 0 ? 'paid' : 'sent',

@@ -4,6 +4,7 @@
  * Service de comptabilité (Ledger)
  * Gère les écritures comptables
  */
+
 namespace App\Domain\Ledger\Services;
 
 use App\Domain\Ledger\Models\LedgerEntry;
@@ -21,9 +22,9 @@ class LedgerService
         Wallet $wallet,
         string $type,
         float $amount,
-        string $description = null,
-        string $reference = null,
-        array $metadata = null
+        ?string $description = null,
+        ?string $reference = null,
+        ?array $metadata = null
     ): LedgerEntry {
         return LedgerEntry::create([
             'company_id' => $company->id,
@@ -42,7 +43,7 @@ class LedgerService
      */
     private function generateReference(): string
     {
-        return 'ledger_' . Str::upper(Str::random(8)) . '_' . time();
+        return 'ledger_'.Str::upper(Str::random(8)).'_'.time();
     }
 
     /**

@@ -4,6 +4,7 @@
  * Modèle représentant un journal d'audit
  * Trace toutes les actions importantes du système
  */
+
 namespace App\Domain\Audit\Models;
 
 use App\Domain\Identity\Models\User;
@@ -36,6 +37,7 @@ class AuditLog extends Model
         'action' => AuditAction::class,
         'resource_type' => AuditResourceType::class,
         'payload' => 'array',
+        'created_at' => 'datetime',
     ];
 
     /**
@@ -45,6 +47,8 @@ class AuditLog extends Model
 
     /**
      * Relation : Le log appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -53,6 +57,8 @@ class AuditLog extends Model
 
     /**
      * Relation : Le log a été créé par un utilisateur
+     *
+     * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
@@ -98,7 +104,7 @@ class AuditLog extends Model
     {
         $modelClass = $this->getResourceModelClass();
 
-        if (!$modelClass) {
+        if (! $modelClass) {
             return null;
         }
 
@@ -110,7 +116,7 @@ class AuditLog extends Model
      */
     private function getResourceModelClass(): ?string
     {
-        return match($this->resource_type) {
+        return match ($this->resource_type) {
             AuditResourceType::USER => 'App\Domain\Identity\Models\User',
             AuditResourceType::COMPANY => 'App\Domain\Merchant\Models\Company',
             AuditResourceType::API_KEY => 'App\Domain\Identity\Models\ApiKey',

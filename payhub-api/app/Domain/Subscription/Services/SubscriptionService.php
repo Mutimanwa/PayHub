@@ -4,10 +4,10 @@
  * Service de gestion des abonnements
  * Gère la création, le renouvellement et l'annulation des abonnements
  */
+
 namespace App\Domain\Subscription\Services;
 
 use App\Domain\Merchant\Models\Company;
-use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Services\PaymentEngineService;
 use App\Domain\Subscription\Models\Subscription;
 use App\Domain\Subscription\Models\SubscriptionInvoice;
@@ -17,7 +17,6 @@ use App\Shared\Enums\SubscriptionInterval;
 use App\Shared\Enums\SubscriptionStatus;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class SubscriptionService
@@ -76,13 +75,13 @@ class SubscriptionService
                 'currency' => $validated['currency'] ?? $company->default_currency ?? 'EUR',
                 'interval' => $validated['interval'],
                 'interval_count' => $validated['interval_count'] ?? 1,
-                'status' => $validated['trial_days'] > 0 
-                    ? SubscriptionStatus::TRIAL->value 
+                'status' => $validated['trial_days'] > 0
+                    ? SubscriptionStatus::TRIAL->value
                     : SubscriptionStatus::PENDING->value,
                 'starts_at' => now(),
                 'expires_at' => $this->calculateExpiryDate($validated['interval'], $validated['interval_count'] ?? 1),
-                'trial_ends_at' => $validated['trial_days'] > 0 
-                    ? now()->addDays($validated['trial_days']) 
+                'trial_ends_at' => $validated['trial_days'] > 0
+                    ? now()->addDays($validated['trial_days'])
                     : null,
                 'metadata' => $validated['metadata'] ?? null,
             ];
@@ -136,12 +135,13 @@ class SubscriptionService
     private function calculateExpiryDate(string $interval, int $intervalCount): Carbon
     {
         $intervalEnum = SubscriptionInterval::tryFrom($interval);
-        
-        if (!$intervalEnum) {
+
+        if (! $intervalEnum) {
             return now()->addMonths(1);
         }
 
         $days = $intervalEnum->days() * $intervalCount;
+
         return now()->addDays($days);
     }
 
@@ -151,7 +151,7 @@ class SubscriptionService
     public function createInvoice(Subscription $subscription): SubscriptionInvoice
     {
         $periodStart = now();
-        $periodEnd = $subscription->getCurrentPeriodEnd() ?? $periodStart->copy()->addDays(30);
+        $periodEnd = ($subscription->getCurrentPeriodEnd() ?? $periodStart)->copy()->addDays(30);
 
         $invoiceData = [
             'subscription_id' => $subscription->id,
@@ -172,7 +172,7 @@ class SubscriptionService
      */
     private function generateInvoiceNumber(): string
     {
-        return 'INV-' . date('Y') . '-' . str_pad(rand(1, 99999), 5, '0', STR_PAD_LEFT);
+        return 'INV-'.date('Y').'-'.str_pad((string) rand(1, 99999), 5, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -181,7 +181,7 @@ class SubscriptionService
     public function processInvoicePayment(SubscriptionInvoice $invoice, array $paymentData): array
     {
         return DB::transaction(function () use ($invoice, $paymentData) {
-            if (!$invoice->canBePaid()) {
+            if (! $invoice->canBePaid()) {
                 return [
                     'success' => false,
                     'error' => 'Cette facture ne peut pas être payée.',
@@ -202,9 +202,9 @@ class SubscriptionService
             ]);
 
             // Traiter le paiement
-            $result = $this->paymentEngineService->processPayment($payment);
+            $processedPayment = $this->paymentEngineService->processPayment($payment);
 
-            if ($result['success']) {
+            if ($processedPayment->status === PaymentStatus::SUCCESS) {
                 // Marquer la facture comme payée
                 $invoice->markAsPaid($payment->id);
 
@@ -232,7 +232,7 @@ class SubscriptionService
     /**
      * Annule un abonnement
      */
-    public function cancelSubscription(Subscription $subscription, string $reason = null): void
+    public function cancelSubscription(Subscription $subscription, ?string $reason = null): void
     {
         $subscription->cancel($reason);
     }
@@ -265,6 +265,7 @@ class SubscriptionService
                             'action' => 'cancelled',
                             'reason' => 'Impaysé depuis plus de 30 jours',
                         ];
+
                         continue;
                     }
                 }

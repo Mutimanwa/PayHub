@@ -4,17 +4,21 @@
  * Modèle représentant la configuration d'un fournisseur pour une entreprise
  * Permet à une entreprise de configurer un fournisseur avec ses propres identifiants
  */
+
 namespace App\Domain\Provider\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\ProviderHealthStatus;
+use Database\Factories\CompanyProviderFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CompanyProvider extends Model
 {
-    use SoftDeletes;
+    use HasFactory, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -55,6 +59,8 @@ class CompanyProvider extends Model
 
     /**
      * Relation : La configuration appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -63,6 +69,8 @@ class CompanyProvider extends Model
 
     /**
      * Relation : La configuration appartient à un fournisseur
+     *
+     * @return BelongsTo<Provider, $this>
      */
     public function provider(): BelongsTo
     {
@@ -71,8 +79,10 @@ class CompanyProvider extends Model
 
     /**
      * Relation : La configuration a des identifiants détaillés
+     *
+     * @return HasOne<ProviderCredential, $this>
      */
-    public function credentialsDetail(): BelongsTo
+    public function credentialsDetail(): HasOne
     {
         return $this->hasOne(ProviderCredential::class);
     }
@@ -161,5 +171,13 @@ class CompanyProvider extends Model
             ProviderHealthStatus::HEALTHY->value,
             ProviderHealthStatus::DEGRADED->value,
         ]);
+    }
+
+    /**
+     * Résout la factory associée (modèles hors App\Models).
+     */
+    protected static function newFactory(): CompanyProviderFactory
+    {
+        return CompanyProviderFactory::new();
     }
 }

@@ -3,6 +3,7 @@
 /**
  * Statuts possibles pour un client
  */
+
 namespace App\Shared\Enums;
 
 enum CustomerStatus: string
@@ -17,7 +18,7 @@ enum CustomerStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::ACTIVE => 'Actif',
             self::INACTIVE => 'Inactif',
             self::BLOCKED => 'Bloqué',

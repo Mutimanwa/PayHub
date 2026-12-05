@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la création d'un paiement
  */
+
 namespace App\Application\Http\Requests\Payment;
 
 use App\Shared\Enums\PaymentEnvironment;

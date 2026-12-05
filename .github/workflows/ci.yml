@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [main, migration, 'arena/**']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: payhub-api
+    shell: bash
+
+jobs:
+  quality-and-sqlite:
+    name: Qualité (Pint, PHPStan) & Tests SQLite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, ctype, curl, dom, fileinfo, gd, intl, mbstring, openssl, pdo, pdo_sqlite, tokenizer, xml, zip
+          coverage: none
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ runner.os }}-${{ hashFiles('payhub-api/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Valider composer.json / composer.lock
+        run: composer validate --strict --no-check-publish
+
+      - name: Installer les dépendances
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Préparer l'environnement
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Vérifier le style de code (Pint)
+        run: vendor/bin/pint --test
+
+      - name: Analyse statique (Larastan / PHPStan niveau 5)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Vérifier les migrations + seeders sur fichier SQLite
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: /tmp/payhub-ci.sqlite
+        run: |
+          rm -f /tmp/payhub-ci.sqlite && touch /tmp/payhub-ci.sqlite
+          php artisan migrate:fresh --seed --force
+          test "$(php artisan route:list --path=api/v1 --json | php -r 'echo count(json_decode(stream_get_contents(STDIN), true));')" -ge 189
+
+      - name: Exécuter la suite de tests (SQLite en mémoire)
+        run: php artisan test --without-tty
+
+  tests-mysql:
+    name: Migrations & Tests MySQL 8.0
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root_ci_password
+          MYSQL_DATABASE: payhub_test
+          MYSQL_USER: payhub
+          MYSQL_PASSWORD: payhub_ci_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot_ci_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: payhub_test
+      DB_USERNAME: payhub
+      DB_PASSWORD: payhub_ci_password
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, ctype, curl, dom, fileinfo, gd, intl, mbstring, openssl, pdo, pdo_mysql, tokenizer, xml, zip
+          coverage: none
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ runner.os }}-${{ hashFiles('payhub-api/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Installer les dépendances
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Préparer l'environnement
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Migrations et seeders sur MySQL 8.0 (ONLY_FULL_GROUP_BY actif)
+        run: php artisan migrate:fresh --seed --force
+
+      - name: Exécuter la suite de tests sur MySQL 8.0
+        run: php artisan test --without-tty

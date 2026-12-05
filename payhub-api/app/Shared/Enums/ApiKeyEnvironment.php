@@ -3,6 +3,7 @@
 /**
  * Environnements pour les clés API
  */
+
 namespace App\Shared\Enums;
 
 enum ApiKeyEnvironment: string
@@ -12,7 +13,7 @@ enum ApiKeyEnvironment: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::SANDBOX => 'Sandbox (Test)',
             self::PRODUCTION => 'Production (Live)',
         };

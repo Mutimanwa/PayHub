@@ -2,9 +2,8 @@
 
 namespace App\Domain\Fraud\Policies;
 
-use App\Domain\Identity\Models\User;
 use App\Domain\Fraud\Models\FraudRule;
-use App\Shared\Enums\PermissionEnum;
+use App\Domain\Identity\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class FraudPolicy

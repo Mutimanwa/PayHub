@@ -2,8 +2,8 @@
 
 namespace App\Domain\Audit\Policies;
 
-use App\Domain\Identity\Models\User;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Identity\Models\User;
 use App\Shared\Enums\PermissionEnum;
 use Illuminate\Auth\Access\HandlesAuthorization;
 

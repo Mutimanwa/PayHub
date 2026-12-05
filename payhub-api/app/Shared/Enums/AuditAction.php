@@ -3,6 +3,7 @@
 /**
  * Actions d'audit possibles dans le système
  */
+
 namespace App\Shared\Enums;
 
 enum AuditAction: string
@@ -78,13 +79,14 @@ enum AuditAction: string
     case SYSTEM_BACKUP = 'system_backup';
     case SYSTEM_RESTORE = 'system_restore';
     case SYSTEM_MAINTENANCE = 'system_maintenance';
+    case API_ERROR = 'api_error';
 
     /**
      * Retourne le libellé en français
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             // Authentification
             self::LOGIN => 'Connexion',
             self::LOGOUT => 'Déconnexion',
@@ -156,6 +158,7 @@ enum AuditAction: string
             self::SYSTEM_BACKUP => 'Sauvegarde système',
             self::SYSTEM_RESTORE => 'Restauration système',
             self::SYSTEM_MAINTENANCE => 'Maintenance système',
+            self::API_ERROR => 'Erreur d\'appel API',
         };
     }
 
@@ -164,7 +167,7 @@ enum AuditAction: string
      */
     public function category(): string
     {
-        return match($this) {
+        return match ($this) {
             self::LOGIN, self::LOGOUT, self::LOGIN_FAILED,
             self::PASSWORD_RESET, self::PASSWORD_CHANGED,
             self::TWO_FACTOR_ENABLED, self::TWO_FACTOR_DISABLED => 'authentication',
@@ -200,7 +203,7 @@ enum AuditAction: string
             self::NOTIFICATION_SENT, self::NOTIFICATION_FAILED => 'notification',
 
             self::SYSTEM_CONFIGURED, self::SYSTEM_BACKUP,
-            self::SYSTEM_RESTORE, self::SYSTEM_MAINTENANCE => 'system',
+            self::SYSTEM_RESTORE, self::SYSTEM_MAINTENANCE, self::API_ERROR => 'system',
         };
     }
 
@@ -210,6 +213,7 @@ enum AuditAction: string
     public function isCritical(): bool
     {
         return in_array($this, [
+            self::API_ERROR,
             self::LOGIN_FAILED,
             self::USER_BLOCKED,
             self::COMPANY_SUSPENDED,

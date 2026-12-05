@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la configuration d'un fournisseur
  */
+
 namespace App\Application\Http\Requests\Provider;
 
 use Illuminate\Foundation\Http\FormRequest;

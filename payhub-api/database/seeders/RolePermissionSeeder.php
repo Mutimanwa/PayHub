@@ -6,7 +6,6 @@ use App\Domain\Identity\Models\Permission;
 use App\Domain\Identity\Models\Role;
 use App\Shared\Enums\PermissionEnum;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
 
 class RolePermissionSeeder extends Seeder
 {

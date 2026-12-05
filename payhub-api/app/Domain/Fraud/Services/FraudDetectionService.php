@@ -4,14 +4,13 @@
  * Service de détection de fraude
  * Évalue les transactions contre les règles configurées
  */
+
 namespace App\Domain\Fraud\Services;
 
 use App\Domain\Fraud\Models\FraudRule;
 use App\Domain\Fraud\Repositories\FraudRepository;
-use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\FraudAlertStatus;
-use App\Shared\Enums\FraudRuleAction;
 
 class FraudDetectionService
 {
@@ -71,7 +70,7 @@ class FraudDetectionService
         }
 
         // Si des alertes sont détectées, mettre à jour le paiement
-        if (!empty($alerts)) {
+        if (! empty($alerts)) {
             // Mettre à jour les métadonnées du paiement
             $payment->metadata = array_merge($payment->metadata ?? [], [
                 'fraud' => [
@@ -85,7 +84,7 @@ class FraudDetectionService
         }
 
         return [
-            'detected' => !empty($alerts),
+            'detected' => ! empty($alerts),
             'alerts' => $alerts,
             'blocked' => $blocked,
             'max_score' => $maxScore,
@@ -177,17 +176,17 @@ class FraudDetectionService
     {
         $alert = $this->fraudRepository->findAlertById($alertId);
 
-        if (!$alert) {
+        if (! $alert) {
             throw new \InvalidArgumentException('Alerte non trouvée.');
         }
 
-        if (!$alert->isPending()) {
+        if (! $alert->isPending()) {
             throw new \InvalidArgumentException('Cette alerte a déjà été revue.');
         }
 
         $statusEnum = FraudAlertStatus::tryFrom($status);
 
-        if (!$statusEnum) {
+        if (! $statusEnum) {
             throw new \InvalidArgumentException('Statut invalide.');
         }
 

@@ -4,6 +4,7 @@
  * Modèle représentant les identifiants d'un fournisseur pour une entreprise
  * Stocke les clés API, secrets, etc.
  */
+
 namespace App\Domain\Provider\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -46,6 +47,8 @@ class ProviderCredential extends Model
 
     /**
      * Relation : Les identifiants appartiennent à une configuration
+     *
+     * @return BelongsTo<CompanyProvider, $this>
      */
     public function companyProvider(): BelongsTo
     {
@@ -78,13 +81,13 @@ class ProviderCredential extends Model
     {
         // Vérifier les champs requis selon le fournisseur
         $required = ['client_id', 'client_secret', 'api_key'];
-        
+
         foreach ($required as $field) {
             if (empty($this->$field)) {
                 return false;
             }
         }
-        
+
         return true;
     }
 }

@@ -3,9 +3,11 @@
 /**
  * Middleware pour vérifier les signatures des webhooks
  */
+
 namespace App\Application\Http\Middleware;
 
 use App\Domain\Provider\Models\CompanyProvider;
+use App\Domain\Provider\Models\Provider;
 use App\Domain\Webhook\Services\WebhookService;
 use Closure;
 use Illuminate\Http\Request;
@@ -25,7 +27,7 @@ class VerifyWebhookSignatureMiddleware
         // Récupérer la signature
         $signature = $request->header('X-Webhook-Signature');
 
-        if (!$signature) {
+        if (! $signature) {
             return response()->json([
                 'success' => false,
                 'message' => 'Signature de webhook requise',
@@ -36,9 +38,9 @@ class VerifyWebhookSignatureMiddleware
         $payload = $request->getContent();
 
         // Récupérer le fournisseur
-        $provider = \App\Domain\Provider\Models\Provider::where('slug', $providerSlug)->first();
+        $provider = Provider::where('slug', $providerSlug)->first();
 
-        if (!$provider) {
+        if (! $provider) {
             return response()->json([
                 'success' => false,
                 'message' => 'Fournisseur non trouvé',
@@ -48,7 +50,7 @@ class VerifyWebhookSignatureMiddleware
         // Récupérer la configuration du fournisseur pour l'entreprise
         $companyId = $request->input('company_id') ?? $request->input('merchant_id');
 
-        if (!$companyId) {
+        if (! $companyId) {
             // Essayer de récupérer depuis la route
             $companyId = $request->route('company') ?? $request->route('companyId');
         }
@@ -57,7 +59,7 @@ class VerifyWebhookSignatureMiddleware
             ->where('provider_id', $provider->id)
             ->first();
 
-        if (!$companyProvider) {
+        if (! $companyProvider) {
             return response()->json([
                 'success' => false,
                 'message' => 'Fournisseur non configuré pour cette entreprise',
@@ -67,7 +69,7 @@ class VerifyWebhookSignatureMiddleware
         // Vérifier la signature
         $secret = $companyProvider->credentials['webhook_secret'] ?? null;
 
-        if (!$secret) {
+        if (! $secret) {
             // Si aucun secret n'est configuré, accepter la requête (à utiliser avec précaution)
             return $next($request);
         }
@@ -78,7 +80,7 @@ class VerifyWebhookSignatureMiddleware
             $secret
         );
 
-        if (!$isValid) {
+        if (! $isValid) {
             return response()->json([
                 'success' => false,
                 'message' => 'Signature de webhook invalide',

@@ -3,11 +3,16 @@
 /**
  * Resource pour les règles de frais
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Fee\Models\FeeRule;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin FeeRule
+ */
 class FeeRuleResource extends JsonResource
 {
     public function toArray(Request $request): array

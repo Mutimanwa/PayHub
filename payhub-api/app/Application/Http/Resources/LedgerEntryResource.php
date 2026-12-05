@@ -3,11 +3,16 @@
 /**
  * Resource pour les écritures comptables
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Ledger\Models\LedgerEntry;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin LedgerEntry
+ */
 class LedgerEntryResource extends JsonResource
 {
     public function toArray(Request $request): array

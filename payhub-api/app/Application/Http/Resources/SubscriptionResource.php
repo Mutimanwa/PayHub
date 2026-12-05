@@ -3,11 +3,16 @@
 /**
  * Resource pour les abonnements
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Subscription\Models\Subscription;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin Subscription
+ */
 class SubscriptionResource extends JsonResource
 {
     public function toArray(Request $request): array

@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour l'annulation d'un retrait
  */
+
 namespace App\Application\Http\Requests\Payout;
 
 use Illuminate\Foundation\Http\FormRequest;

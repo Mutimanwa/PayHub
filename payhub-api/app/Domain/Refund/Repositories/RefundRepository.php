@@ -3,10 +3,12 @@
 /**
  * Repository pour les remboursements
  */
+
 namespace App\Domain\Refund\Repositories;
 
 use App\Domain\Refund\Models\Refund;
 use App\Shared\Enums\RefundStatus;
+use App\Shared\Support\SqlExpression;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -141,7 +143,7 @@ class RefundRepository
             $query->where('company_id', $companyId);
         })->where('status', RefundStatus::SUCCESS->value)
             ->where('created_at', '>=', $startDate)
-            ->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as month, COUNT(*) as count, SUM(amount) as total')
+            ->selectRaw(SqlExpression::yearMonth('created_at').' as month, COUNT(*) as count, SUM(amount) as total')
             ->groupBy('month')
             ->orderBy('month', 'asc')
             ->get();

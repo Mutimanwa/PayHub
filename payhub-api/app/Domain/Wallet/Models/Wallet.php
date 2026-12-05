@@ -4,16 +4,21 @@
  * Modèle représentant un portefeuille (wallet)
  * Stocke le solde d'une entreprise dans une devise donnée
  */
+
 namespace App\Domain\Wallet\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\WalletStatus;
+use Database\Factories\WalletFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Wallet extends Model
 {
+    use HasFactory;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -47,6 +52,8 @@ class Wallet extends Model
 
     /**
      * Relation : Le portefeuille appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -55,6 +62,8 @@ class Wallet extends Model
 
     /**
      * Relation : Le portefeuille a plusieurs transactions
+     *
+     * @return HasMany<WalletTransaction, $this>
      */
     public function transactions(): HasMany
     {
@@ -96,7 +105,7 @@ class Wallet extends Model
     /**
      * Crédite le portefeuille
      */
-    public function credit(float $amount, string $description = null): WalletTransaction
+    public function credit(float $amount, ?string $description = null): WalletTransaction
     {
         if ($amount <= 0) {
             throw new \InvalidArgumentException('Le montant doit être positif.');
@@ -123,13 +132,13 @@ class Wallet extends Model
     /**
      * Débite le portefeuille
      */
-    public function debit(float $amount, string $description = null): WalletTransaction
+    public function debit(float $amount, ?string $description = null): WalletTransaction
     {
         if ($amount <= 0) {
             throw new \InvalidArgumentException('Le montant doit être positif.');
         }
 
-        if (!$this->hasSufficientBalance($amount)) {
+        if (! $this->hasSufficientBalance($amount)) {
             throw new \InvalidArgumentException('Solde insuffisant.');
         }
 
@@ -207,5 +216,13 @@ class Wallet extends Model
     public function scopeForCompany($query, int $companyId)
     {
         return $query->where('company_id', $companyId);
+    }
+
+    /**
+     * Résout la factory associée (modèles hors App\Models).
+     */
+    protected static function newFactory(): WalletFactory
+    {
+        return WalletFactory::new();
     }
 }

@@ -3,6 +3,7 @@
 /**
  * Statuts possibles pour une application développeur
  */
+
 namespace App\Shared\Enums;
 
 enum DeveloperAppStatus: string
@@ -16,7 +17,7 @@ enum DeveloperAppStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::ACTIVE => 'Active',
             self::INACTIVE => 'Inactive',
             self::BLOCKED => 'Bloquée',

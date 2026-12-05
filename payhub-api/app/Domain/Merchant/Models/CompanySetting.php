@@ -3,6 +3,7 @@
 /**
  * Modèle représentant les paramètres d'une entreprise
  */
+
 namespace App\Domain\Merchant\Models;
 
 use App\Domain\Provider\Models\Provider;
@@ -35,6 +36,8 @@ class CompanySetting extends Model
 
     /**
      * Relation : Les paramètres appartiennent à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -43,6 +46,8 @@ class CompanySetting extends Model
 
     /**
      * Relation : Les paramètres peuvent avoir un fournisseur par défaut
+     *
+     * @return BelongsTo<Provider, $this>
      */
     public function defaultProvider(): BelongsTo
     {

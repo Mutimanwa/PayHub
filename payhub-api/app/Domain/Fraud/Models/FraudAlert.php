@@ -4,6 +4,7 @@
  * Modèle représentant une alerte de fraude
  * Générée lorsqu'une règle de fraude est déclenchée
  */
+
 namespace App\Domain\Fraud\Models;
 
 use App\Domain\Identity\Models\User;
@@ -37,6 +38,8 @@ class FraudAlert extends Model
 
     /**
      * Relation : L'alerte est liée à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {
@@ -45,6 +48,8 @@ class FraudAlert extends Model
 
     /**
      * Relation : L'alerte est liée à une règle
+     *
+     * @return BelongsTo<FraudRule, $this>
      */
     public function rule(): BelongsTo
     {
@@ -53,6 +58,8 @@ class FraudAlert extends Model
 
     /**
      * Relation : L'alerte a été revue par un utilisateur
+     *
+     * @return BelongsTo<User, $this>
      */
     public function reviewer(): BelongsTo
     {

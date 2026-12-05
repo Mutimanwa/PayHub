@@ -3,10 +3,12 @@
 /**
  * Repository pour les abonnements
  */
+
 namespace App\Domain\Subscription\Repositories;
 
 use App\Domain\Subscription\Models\Subscription;
 use App\Domain\Subscription\Models\SubscriptionInvoice;
+use App\Shared\Enums\SubscriptionInterval;
 use App\Shared\Enums\SubscriptionStatus;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;

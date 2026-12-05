@@ -4,10 +4,10 @@
  * Modèle représentant un endpoint webhook d'un marchand
  * Où la plateforme envoie les notifications
  */
+
 namespace App\Domain\Webhook\Models;
 
 use App\Domain\Merchant\Models\Company;
-use App\Shared\Enums\WebhookEventType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -43,6 +43,8 @@ class MerchantWebhookEndpoint extends Model
 
     /**
      * Relation : L'endpoint appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -51,6 +53,8 @@ class MerchantWebhookEndpoint extends Model
 
     /**
      * Relation : L'endpoint a plusieurs livraisons
+     *
+     * @return HasMany<MerchantWebhookDelivery, $this>
      */
     public function deliveries(): HasMany
     {
@@ -87,6 +91,7 @@ class MerchantWebhookEndpoint extends Model
         }
 
         $expectedSignature = hash_hmac('sha256', $payload, $this->secret);
+
         return hash_equals($expectedSignature, $signature);
     }
 
@@ -113,7 +118,7 @@ class MerchantWebhookEndpoint extends Model
     {
         return $query->where(function ($q) use ($event) {
             $q->whereNull('events')
-              ->orWhereJsonContains('events', $event);
+                ->orWhereJsonContains('events', $event);
         });
     }
 

@@ -3,13 +3,12 @@
 /**
  * Repository pour les journaux d'audit
  */
+
 namespace App\Domain\Audit\Repositories;
 
 use App\Domain\Audit\Models\AuditLog;
 use App\Shared\Enums\AuditAction;
-use App\Shared\Enums\AuditResourceType;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
 
 class AuditRepository
 {
@@ -95,7 +94,7 @@ class AuditRepository
     /**
      * Recherche des logs
      */
-    public function search(string $search, int $companyId = null, int $perPage = 15): LengthAwarePaginator
+    public function search(string $search, ?int $companyId = null, int $perPage = 15): LengthAwarePaginator
     {
         $query = AuditLog::search($search);
 
@@ -118,7 +117,7 @@ class AuditRepository
     /**
      * Récupère les statistiques d'audit
      */
-    public function getStats(int $companyId = null): array
+    public function getStats(?int $companyId = null): array
     {
         $query = AuditLog::query();
 
@@ -138,7 +137,7 @@ class AuditRepository
         $categories = [];
         foreach (AuditAction::cases() as $action) {
             $category = $action->category();
-            if (!isset($categories[$category])) {
+            if (! isset($categories[$category])) {
                 $categories[$category] = 0;
             }
             $categories[$category] += $actions[$action->value] ?? 0;
@@ -160,7 +159,7 @@ class AuditRepository
     /**
      * Récupère les actions les plus fréquentes
      */
-    private function getMostFrequentActions(int $companyId = null, int $limit = 5): array
+    private function getMostFrequentActions(?int $companyId = null, int $limit = 5): array
     {
         $query = AuditLog::selectRaw('action, COUNT(*) as count')
             ->groupBy('action')

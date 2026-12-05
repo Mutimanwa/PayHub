@@ -4,11 +4,14 @@
  * Modèle représentant un client d'une entreprise
  * Gère les informations des clients qui effectuent des paiements
  */
+
 namespace App\Domain\Customer\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\CustomerStatus;
+use Database\Factories\CustomerFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,7 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Customer extends Model
 {
-    use SoftDeletes;
+    use HasFactory, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -46,6 +49,8 @@ class Customer extends Model
 
     /**
      * Relation : Le client appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -54,6 +59,8 @@ class Customer extends Model
 
     /**
      * Relation : Le client a plusieurs paiements
+     *
+     * @return HasMany<Payment, $this>
      */
     public function payments(): HasMany
     {
@@ -65,7 +72,7 @@ class Customer extends Model
      */
     public function getFullNameAttribute(): string
     {
-        return trim($this->first_name . ' ' . $this->last_name);
+        return trim($this->first_name.' '.$this->last_name);
     }
 
     /**
@@ -178,5 +185,13 @@ class Customer extends Model
             ->orWhere('last_name', 'LIKE', "%{$search}%")
             ->orWhere('email', 'LIKE', "%{$search}%")
             ->orWhere('phone', 'LIKE', "%{$search}%");
+    }
+
+    /**
+     * Résout la factory associée (modèles hors App\Models).
+     */
+    protected static function newFactory(): CustomerFactory
+    {
+        return CustomerFactory::new();
     }
 }

@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour l'annulation d'un remboursement
  */
+
 namespace App\Application\Http\Requests\Refund;
 
 use Illuminate\Foundation\Http\FormRequest;

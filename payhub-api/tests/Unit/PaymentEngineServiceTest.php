@@ -21,8 +21,7 @@ class PaymentEngineServiceTest extends TestCase
         $this->paymentService = app(PaymentEngineService::class);
     }
 
-    /** @test */
-    public function it_can_create_a_payment()
+    public function test_it_can_create_a_payment(): void
     {
         $company = Company::factory()->create();
 
@@ -40,12 +39,11 @@ class PaymentEngineServiceTest extends TestCase
         $this->assertEquals(100.50, $payment->amount);
         $this->assertEquals('EUR', $payment->currency);
         $this->assertEquals('John Doe', $payment->customer_name);
-        $this->assertEquals(PaymentStatus::CREATED->value, $payment->status);
+        $this->assertSame(PaymentStatus::CREATED, $payment->status);
         $this->assertDatabaseHas('payments', ['reference' => $payment->reference]);
     }
 
-    /** @test */
-    public function it_generates_a_unique_reference()
+    public function test_it_generates_a_unique_reference(): void
     {
         $company = Company::factory()->create();
 
@@ -60,11 +58,10 @@ class PaymentEngineServiceTest extends TestCase
         $this->assertNotEquals($payment1->reference, $payment2->reference);
     }
 
-    /** @test */
-    public function it_can_get_a_payment_by_id()
+    public function test_it_can_get_a_payment_by_id(): void
     {
         $company = Company::factory()->create();
-        
+
         $payment = Payment::factory()->create([
             'company_id' => $company->id,
         ]);
@@ -74,8 +71,7 @@ class PaymentEngineServiceTest extends TestCase
         $this->assertEquals($payment->id, $foundPayment->id);
     }
 
-    /** @test */
-    public function it_returns_null_for_non_existent_payment()
+    public function test_it_returns_null_for_non_existent_payment(): void
     {
         $payment = $this->paymentService->getPayment(99999);
 

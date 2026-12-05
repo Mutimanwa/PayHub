@@ -4,6 +4,7 @@
  * Modèle représentant un utilisateur du système
  * L'utilisateur peut appartenir à une entreprise et avoir un rôle
  */
+
 namespace App\Domain\Identity\Models;
 
 use App\Domain\Merchant\Models\Company;
@@ -19,7 +20,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable, HasUuid, SoftDeletes;
+    use HasApiTokens, HasFactory, HasUuid, Notifiable, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -66,6 +67,8 @@ class User extends Authenticatable
 
     /**
      * Relation : Un utilisateur appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -74,6 +77,8 @@ class User extends Authenticatable
 
     /**
      * Relation : Un utilisateur a un rôle
+     *
+     * @return BelongsTo<Role, $this>
      */
     public function role(): BelongsTo
     {
@@ -85,7 +90,7 @@ class User extends Authenticatable
      */
     public function getFullNameAttribute(): string
     {
-        return trim($this->first_name . ' ' . $this->last_name);
+        return trim($this->first_name.' '.$this->last_name);
     }
 
     /**
@@ -102,6 +107,7 @@ class User extends Authenticatable
     public function canLogin(): bool
     {
         $status = UserStatus::tryFrom($this->status);
+
         return $status?->canLogin() ?? false;
     }
 
@@ -110,10 +116,10 @@ class User extends Authenticatable
      */
     public function hasPermission(string $permissionName): bool
     {
-        if (!$this->role) {
+        if (! $this->role) {
             return false;
         }
-        
+
         return $this->role->hasPermission($permissionName);
     }
 
@@ -122,10 +128,10 @@ class User extends Authenticatable
      */
     public function hasAnyPermission(array $permissionNames): bool
     {
-        if (!$this->role) {
+        if (! $this->role) {
             return false;
         }
-        
+
         return $this->role->hasAnyPermission($permissionNames);
     }
 
@@ -134,10 +140,10 @@ class User extends Authenticatable
      */
     public function hasAllPermissions(array $permissionNames): bool
     {
-        if (!$this->role) {
+        if (! $this->role) {
             return false;
         }
-        
+
         return $this->role->hasAllPermissions($permissionNames);
     }
 
@@ -146,7 +152,7 @@ class User extends Authenticatable
      */
     public function getPermissionsAttribute()
     {
-        return $this->role?->permissions ?? collect();
+        return $this->role->permissions ?? collect();
     }
 
     /**
@@ -171,5 +177,10 @@ class User extends Authenticatable
     public function scopeForCompany($query, int $companyId)
     {
         return $query->where('company_id', $companyId);
+    }
+
+    protected static function newFactory(): UserFactory
+    {
+        return UserFactory::new();
     }
 }

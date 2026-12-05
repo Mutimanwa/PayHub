@@ -4,6 +4,7 @@
  * Modèle représentant une règle de détection de fraude
  * Définit les conditions et actions à prendre
  */
+
 namespace App\Domain\Fraud\Models;
 
 use App\Domain\Merchant\Models\Company;
@@ -41,6 +42,8 @@ class FraudRule extends Model
 
     /**
      * Relation : La règle appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -49,6 +52,8 @@ class FraudRule extends Model
 
     /**
      * Relation : La règle a plusieurs alertes
+     *
+     * @return HasMany<FraudAlert, $this>
      */
     public function alerts(): HasMany
     {

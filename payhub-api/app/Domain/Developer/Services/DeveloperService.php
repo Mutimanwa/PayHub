@@ -3,12 +3,12 @@
 /**
  * Service du portail développeur
  */
+
 namespace App\Domain\Developer\Services;
 
 use App\Domain\Developer\Models\DeveloperApp;
 use App\Domain\Developer\Repositories\DeveloperRepository;
 use App\Domain\Merchant\Models\Company;
-use Illuminate\Validation\ValidationException;
 
 class DeveloperService
 {
@@ -67,7 +67,7 @@ class DeveloperService
     {
         return [
             'version' => $version,
-            'base_url' => config('app.url') . '/api/' . $version,
+            'base_url' => config('app.url').'/api/'.$version,
             'authentication' => [
                 'type' => 'Bearer Token',
                 'header' => 'Authorization: Bearer {token}',

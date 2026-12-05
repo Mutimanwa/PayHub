@@ -4,6 +4,7 @@
  * Modèle représentant un webhook reçu d'un fournisseur de paiement
  * Gère la réception et le traitement des webhooks entrants
  */
+
 namespace App\Domain\Webhook\Models;
 
 use App\Domain\Payment\Models\Payment;
@@ -42,6 +43,8 @@ class ProviderWebhook extends Model
 
     /**
      * Relation : Le webhook appartient à un fournisseur
+     *
+     * @return BelongsTo<Provider, $this>
      */
     public function provider(): BelongsTo
     {
@@ -50,6 +53,8 @@ class ProviderWebhook extends Model
 
     /**
      * Relation : Le webhook est lié à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {

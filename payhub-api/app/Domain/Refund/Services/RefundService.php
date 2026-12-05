@@ -4,10 +4,10 @@
  * Service de gestion des remboursements
  * Gère la création, le traitement et le suivi des remboursements
  */
+
 namespace App\Domain\Refund\Services;
 
 use App\Domain\Payment\Models\Payment;
-use App\Domain\Payment\Repositories\PaymentRepository;
 use App\Domain\Refund\Models\Refund;
 use App\Domain\Refund\Repositories\RefundRepository;
 use App\Domain\Wallet\Services\WalletService;
@@ -21,7 +21,6 @@ class RefundService
 {
     public function __construct(
         private readonly RefundRepository $refundRepository,
-        private readonly PaymentRepository $paymentRepository,
         private readonly WalletService $walletService
     ) {}
 
@@ -32,7 +31,7 @@ class RefundService
     {
         return DB::transaction(function () use ($payment, $data) {
             // Vérifier que le paiement peut être remboursé
-            if (!$payment->canBeRefunded()) {
+            if (! $payment->canBeRefunded()) {
                 throw ValidationException::withMessages([
                     'payment_id' => ['Ce paiement ne peut pas être remboursé.'],
                 ]);
@@ -62,7 +61,7 @@ class RefundService
             // Mettre à jour le statut du paiement
             $payment->transitionTo(
                 PaymentStatus::REFUND_PENDING,
-                'Remboursement en cours #' . $refund->reference
+                'Remboursement en cours #'.$refund->reference
             );
 
             // TODO: Déclencher l'événement RefundCreated
@@ -89,7 +88,7 @@ class RefundService
      */
     private function generateReference(): string
     {
-        return 'ref_' . Str::upper(Str::random(8)) . '_' . time();
+        return 'ref_'.Str::upper(Str::random(8)).'_'.time();
     }
 
     /**
@@ -98,7 +97,7 @@ class RefundService
     public function processRefund(Refund $refund): Refund
     {
         return DB::transaction(function () use ($refund) {
-            if (!$refund->status->canBeCancelled()) {
+            if (! $refund->status->canBeCancelled()) {
                 throw new \InvalidArgumentException('Ce remboursement ne peut pas être traité.');
             }
 
@@ -108,8 +107,9 @@ class RefundService
             // Vérifier que le fournisseur supporte les remboursements
             $provider = $refund->payment->provider;
 
-            if (!$provider || !$provider->supports_refund) {
+            if (! $provider || ! $provider->supports_refund) {
                 $this->failRefund($refund, 'Le fournisseur ne supporte pas les remboursements.');
+
                 return $refund;
             }
 
@@ -130,7 +130,7 @@ class RefundService
     /**
      * Complète un remboursement
      */
-    public function completeRefund(Refund $refund, string $providerRefundId = null): Refund
+    public function completeRefund(Refund $refund, ?string $providerRefundId = null): Refund
     {
         return DB::transaction(function () use ($refund, $providerRefundId) {
             if ($refund->status->isFinal()) {
@@ -149,10 +149,10 @@ class RefundService
             // Créditer le montant remboursé
             $this->walletService->creditWallet(
                 $refund->payment->company,
-                $refund->amount,
+                (float) $refund->amount,
                 $refund->payment->currency,
                 $refund->payment,
-                'Remboursement #' . $refund->reference
+                'Remboursement #'.$refund->reference
             );
 
             // Mettre à jour le statut du paiement
@@ -194,7 +194,7 @@ class RefundService
             $payment = $refund->payment;
             $payment->transitionTo(
                 PaymentStatus::SUCCESS,
-                'Remboursement échoué: ' . $reason
+                'Remboursement échoué: '.$reason
             );
 
             // TODO: Déclencher l'événement RefundFailed
@@ -209,7 +209,7 @@ class RefundService
     public function cancelRefund(Refund $refund): Refund
     {
         return DB::transaction(function () use ($refund) {
-            if (!$refund->canBeCancelled()) {
+            if (! $refund->canBeCancelled()) {
                 throw new \InvalidArgumentException('Ce remboursement ne peut pas être annulé.');
             }
 

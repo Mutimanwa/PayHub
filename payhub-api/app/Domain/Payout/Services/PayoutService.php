@@ -4,6 +4,7 @@
  * Service de gestion des retraits
  * Gère la création, le traitement et le suivi des retraits
  */
+
 namespace App\Domain\Payout\Services;
 
 use App\Domain\Merchant\Models\Company;
@@ -31,7 +32,7 @@ class PayoutService
             // Valider le solde disponible
             $wallet = $this->walletService->getOrCreateWallet($company, $data['currency'] ?? 'EUR');
 
-            if (!$wallet->hasSufficientBalance($data['amount'])) {
+            if (! $wallet->hasSufficientBalance($data['amount'])) {
                 throw ValidationException::withMessages([
                     'amount' => ['Solde insuffisant pour effectuer ce retrait.'],
                 ]);
@@ -62,7 +63,7 @@ class PayoutService
                 'amount' => -$data['amount'],
                 'balance_before' => $wallet->balance,
                 'balance_after' => $wallet->balance - $data['amount'],
-                'description' => 'Retrait #' . $payout->reference,
+                'description' => 'Retrait #'.$payout->reference,
             ]);
 
             // TODO: Déclencher l'événement PayoutCreated
@@ -76,7 +77,7 @@ class PayoutService
      */
     private function generateReference(): string
     {
-        return 'payout_' . Str::upper(Str::random(8)) . '_' . time();
+        return 'payout_'.Str::upper(Str::random(8)).'_'.time();
     }
 
     /**
@@ -85,7 +86,7 @@ class PayoutService
     public function processPayout(Payout $payout): Payout
     {
         return DB::transaction(function () use ($payout) {
-            if (!$payout->status->canBeCancelled()) {
+            if (! $payout->status->canBeCancelled()) {
                 throw new \InvalidArgumentException('Ce retrait ne peut pas être traité.');
             }
 
@@ -109,7 +110,7 @@ class PayoutService
     /**
      * Complète un retrait
      */
-    public function completePayout(Payout $payout, string $providerPayoutId = null): Payout
+    public function completePayout(Payout $payout, ?string $providerPayoutId = null): Payout
     {
         return DB::transaction(function () use ($payout, $providerPayoutId) {
             if ($payout->status->isFinal()) {
@@ -126,10 +127,10 @@ class PayoutService
             );
 
             // Dégeler et débiter
-            $wallet->unfreeze($payout->amount);
+            $wallet->unfreeze((float) $payout->amount);
             $wallet->debit(
-                $payout->amount,
-                'Retrait terminé #' . $payout->reference
+                (float) $payout->amount,
+                'Retrait terminé #'.$payout->reference
             );
 
             // TODO: Déclencher l'événement PayoutCompleted
@@ -156,7 +157,7 @@ class PayoutService
                 $payout->company,
                 $payout->currency
             );
-            $wallet->unfreeze($payout->amount);
+            $wallet->unfreeze((float) $payout->amount);
 
             // Créer une transaction de dégel
             $wallet->transactions()->create([
@@ -165,7 +166,7 @@ class PayoutService
                 'amount' => $payout->amount,
                 'balance_before' => $wallet->balance,
                 'balance_after' => $wallet->balance + $payout->amount,
-                'description' => 'Dégel suite à échec de retrait #' . $payout->reference,
+                'description' => 'Dégel suite à échec de retrait #'.$payout->reference,
             ]);
 
             // TODO: Déclencher l'événement PayoutFailed
@@ -180,7 +181,7 @@ class PayoutService
     public function cancelPayout(Payout $payout): Payout
     {
         return DB::transaction(function () use ($payout) {
-            if (!$payout->canBeCancelled()) {
+            if (! $payout->canBeCancelled()) {
                 throw new \InvalidArgumentException('Ce retrait ne peut pas être annulé.');
             }
 
@@ -192,7 +193,7 @@ class PayoutService
                 $payout->company,
                 $payout->currency
             );
-            $wallet->unfreeze($payout->amount);
+            $wallet->unfreeze((float) $payout->amount);
 
             // Créer une transaction d'ajustement
             $wallet->transactions()->create([
@@ -201,7 +202,7 @@ class PayoutService
                 'amount' => $payout->amount,
                 'balance_before' => $wallet->balance,
                 'balance_after' => $wallet->balance + $payout->amount,
-                'description' => 'Annulation de retrait #' . $payout->reference,
+                'description' => 'Annulation de retrait #'.$payout->reference,
             ]);
 
             // TODO: Déclencher l'événement PayoutCancelled

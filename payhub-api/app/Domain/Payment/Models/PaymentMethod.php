@@ -4,6 +4,7 @@
  * Modèle représentant une méthode de paiement configurée
  * Exemple: Orange Money, Visa, Mastercard, etc.
  */
+
 namespace App\Domain\Payment\Models;
 
 use App\Domain\Merchant\Models\Company;
@@ -36,6 +37,8 @@ class PaymentMethod extends Model
 
     /**
      * Relation : La méthode appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {

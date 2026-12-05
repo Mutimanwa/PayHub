@@ -3,6 +3,7 @@
 /**
  * Repository pour les portefeuilles
  */
+
 namespace App\Domain\Wallet\Repositories;
 
 use App\Domain\Wallet\Models\Wallet;

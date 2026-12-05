@@ -1,18 +1,114 @@
 <?php
 
+use App\Application\Http\Middleware\CheckPermission;
+use App\Application\Http\Middleware\EnsureApiTokenIsValid;
+use App\Application\Http\Middleware\LogApiRequestMiddleware;
+use App\Application\Http\Middleware\RateLimitMiddleware;
+use App\Application\Http\Middleware\VerifyApiKeyMiddleware;
+use App\Application\Http\Middleware\VerifyWebhookSignatureMiddleware;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->api(prepend: [
+            LogApiRequestMiddleware::class,
+        ]);
+
+        $middleware->alias([
+            'permission' => CheckPermission::class,
+            'verify.api.key' => VerifyApiKeyMiddleware::class,
+            'verify.webhook' => VerifyWebhookSignatureMiddleware::class,
+            'log.request' => LogApiRequestMiddleware::class,
+            'rate.limit' => RateLimitMiddleware::class,
+            'api.token' => EnsureApiTokenIsValid::class,
+        ]);
+
+        // Priorité : validation des clés API avant l'authentification et les permissions.
+        $middleware->priority([
+            VerifyApiKeyMiddleware::class,
+            Authenticate::class,
+            CheckPermission::class,
+            LogApiRequestMiddleware::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request, Throwable $e) => $request->is('api/*') || $request->expectsJson()
+        );
+
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Non authentifié',
+                    'request_id' => $request->attributes->get('request_id'),
+                ], 401);
+            }
+        });
+
+        $exceptions->render(function (ValidationException $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Les données fournies sont invalides.',
+                    'errors' => $e->errors(),
+                    'request_id' => $request->attributes->get('request_id'),
+                ], 422);
+            }
+        });
+
+        $exceptions->render(function (ModelNotFoundException|NotFoundHttpException $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e instanceof NotFoundHttpException && ! $e->getPrevious()
+                        ? 'Route introuvable.'
+                        : 'Ressource introuvable.',
+                    'request_id' => $request->attributes->get('request_id'),
+                ], 404);
+            }
+        });
+
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                $status = $e->getStatusCode();
+                $message = $e->getMessage() ?: match ($status) {
+                    403 => 'Accès interdit.',
+                    404 => 'Ressource introuvable.',
+                    429 => 'Trop de requêtes. Veuillez réessayer plus tard.',
+                    default => 'Erreur HTTP.',
+                };
+
+                return response()->json([
+                    'success' => false,
+                    'message' => $message,
+                    'request_id' => $request->attributes->get('request_id'),
+                ], $status, $e->getHeaders());
+            }
+        });
+
+        $exceptions->render(function (InvalidArgumentException $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                    'request_id' => $request->attributes->get('request_id'),
+                ], 422);
+            }
+        });
     })->create();

@@ -2,8 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Models\PaymentItem;
+use App\Domain\Payment\Models\PaymentMethod;
+use App\Domain\Provider\Models\CompanyProvider;
 use App\Shared\Enums\PaymentStatus;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -12,6 +15,14 @@ class PaymentSeeder extends Seeder
 {
     public function run(): void
     {
+        $company = Company::where('email', 'company@payhub.com')->first();
+        if (! $company) {
+            return;
+        }
+
+        $providerIds = CompanyProvider::where('company_id', $company->id)->pluck('provider_id')->all();
+        $methodIds = PaymentMethod::pluck('id')->all();
+
         $statuses = [
             PaymentStatus::SUCCESS->value,
             PaymentStatus::SUCCESS->value,
@@ -29,22 +40,22 @@ class PaymentSeeder extends Seeder
 
             $payment = Payment::create([
                 'uuid' => (string) Str::uuid(),
-                'company_id' => 1,
-                'provider_id' => rand(1, 5),
-                'payment_method_id' => rand(1, 5),
-                'reference' => 'pay_' . Str::upper(Str::random(8)) . '_' . time() . $i,
-                'external_reference' => 'order_' . Str::random(8),
-                'provider_transaction_id' => 'txn_' . Str::random(16),
+                'company_id' => $company->id,
+                'provider_id' => $providerIds ? $providerIds[array_rand($providerIds)] : null,
+                'payment_method_id' => $methodIds ? $methodIds[array_rand($methodIds)] : null,
+                'reference' => 'pay_'.Str::upper(Str::random(8)).'_'.time().$i,
+                'external_reference' => 'order_'.Str::random(8),
+                'provider_transaction_id' => 'txn_'.Str::random(16),
                 'amount' => $amount,
                 'fee' => $fee,
                 'net_amount' => $amount - $fee,
                 'currency' => 'EUR',
                 'environment' => 'sandbox',
                 'status' => $status,
-                'customer_name' => 'Client ' . $i,
+                'customer_name' => 'Client '.$i,
                 'customer_email' => "client{$i}@example.com",
-                'customer_phone' => "+123456789" . $i,
-                'idempotency_key' => 'idemp_' . Str::random(16),
+                'customer_phone' => '+123456789'.$i,
+                'idempotency_key' => 'idemp_'.Str::random(16),
                 'metadata' => ['source' => 'seeder', 'test' => true],
                 'redirect_url' => 'https://example.com/success',
                 'callback_url' => 'https://example.com/callback',
@@ -61,7 +72,7 @@ class PaymentSeeder extends Seeder
                 $quantity = rand(1, 3);
                 PaymentItem::create([
                     'payment_id' => $payment->id,
-                    'name' => 'Produit ' . $j,
+                    'name' => 'Produit '.$j,
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
                     'total_price' => $unitPrice * $quantity,

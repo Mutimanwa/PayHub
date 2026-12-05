@@ -3,10 +3,12 @@
 /**
  * Repository pour les retraits
  */
+
 namespace App\Domain\Payout\Repositories;
 
 use App\Domain\Payout\Models\Payout;
 use App\Shared\Enums\PayoutStatus;
+use App\Shared\Support\SqlExpression;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -132,7 +134,7 @@ class PayoutRepository
         $stats = Payout::forCompany($companyId)
             ->where('status', PayoutStatus::COMPLETED->value)
             ->where('processed_at', '>=', $startDate)
-            ->selectRaw('DATE_FORMAT(processed_at, "%Y-%m") as month, COUNT(*) as count, SUM(amount) as total')
+            ->selectRaw(SqlExpression::yearMonth('processed_at').' as month, COUNT(*) as count, SUM(amount) as total')
             ->groupBy('month')
             ->orderBy('month', 'asc')
             ->get();

@@ -4,15 +4,16 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('payment_methods', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('company_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('company_id')->nullable()->constrained()->cascadeOnDelete();
             $table->string('name', 100);
             $table->string('code', 50)->unique();
-            $table->enum('type', ['card', 'mobile_money', 'bank', 'wallet', 'crypto']);
+            $table->string('type', 50);
             $table->boolean('is_active')->default(true);
             $table->json('config')->nullable();
             $table->timestamps();
@@ -32,12 +33,13 @@ return new class extends Migration {
             $table->decimal('fee', 15, 2)->default(0);
             $table->decimal('net_amount', 15, 2)->nullable();
             $table->string('currency', 10)->default('EUR');
-            $table->enum('environment', ['sandbox', 'production'])->default('sandbox');
-            $table->enum('status', ['created', 'pending', 'processing', 'success', 'failed', 'cancelled', 'refunded'])->default('created');
+            $table->string('environment', 50)->default('sandbox');
+            $table->string('status', 50)->default('created');
             $table->string('customer_name', 150)->nullable();
             $table->string('customer_email', 150)->nullable();
             $table->string('customer_phone', 50)->nullable();
             $table->string('idempotency_key')->nullable();
+            $table->index(['company_id', 'idempotency_key'], 'payments_company_idempotency_idx');
             $table->json('metadata')->nullable();
             $table->timestamp('expires_at')->nullable();
             $table->string('redirect_url')->nullable();
@@ -92,7 +94,7 @@ return new class extends Migration {
             $table->unsignedBigInteger('recipient_id');
             $table->decimal('amount', 15, 2);
             $table->decimal('percentage', 5, 2)->nullable();
-            $table->enum('status', ['pending', 'completed', 'failed'])->default('pending');
+            $table->string('status', 50)->default('pending');
             $table->timestamp('completed_at')->nullable();
             $table->timestamp('created_at')->useCurrent();
             $table->index('payment_id');
@@ -105,8 +107,10 @@ return new class extends Migration {
             $table->string('reference', 100)->unique();
             $table->decimal('amount', 15, 2)->nullable();
             $table->text('reason')->nullable();
-            $table->enum('status', ['pending', 'success', 'failed'])->default('pending');
+            $table->string('status', 50)->default('pending');
             $table->string('provider_refund_id')->nullable();
+            $table->text('failure_reason')->nullable();
+            $table->timestamp('cancelled_at')->nullable();
             $table->timestamps();
             $table->index(['payment_id', 'status']);
         });
@@ -117,10 +121,14 @@ return new class extends Migration {
             $table->foreignId('company_id')->constrained()->cascadeOnDelete();
             $table->decimal('amount', 15, 2)->nullable();
             $table->string('currency', 10)->nullable();
-            $table->enum('payout_method', ['bank', 'mobile_money']);
+            $table->string('payout_method', 50);
             $table->json('destination_details');
-            $table->enum('status', ['pending', 'processing', 'completed', 'failed'])->default('pending');
+            $table->string('reference', 100)->nullable()->unique();
+            $table->string('provider_payout_id')->nullable();
+            $table->string('status', 50)->default('pending');
+            $table->text('failure_reason')->nullable();
             $table->timestamp('processed_at')->nullable();
+            $table->timestamp('cancelled_at')->nullable();
             $table->timestamps();
             $table->index(['company_id', 'status']);
         });
@@ -129,8 +137,12 @@ return new class extends Migration {
             $table->id();
             $table->foreignId('company_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('provider_id')->nullable()->constrained()->nullOnDelete();
+            $table->string('fee_type', 50)->default('transaction');
             $table->decimal('percentage', 5, 2)->default(0);
             $table->decimal('fixed_amount', 15, 2)->default(0);
+            $table->decimal('min_amount', 15, 2)->nullable();
+            $table->decimal('max_amount', 15, 2)->nullable();
+            $table->boolean('is_active')->default(true);
             $table->timestamps();
             $table->index('company_id');
         });

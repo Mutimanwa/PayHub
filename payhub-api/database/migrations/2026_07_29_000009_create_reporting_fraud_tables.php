@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('report_cache', function (Blueprint $table) {
@@ -39,7 +40,7 @@ return new class extends Migration {
             $table->string('name', 100);
             $table->string('condition_type', 50);
             $table->text('condition_value');
-            $table->enum('action', ['block', 'flag', 'allow']);
+            $table->string('action', 50);
             $table->integer('priority')->default(0);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
@@ -51,10 +52,11 @@ return new class extends Migration {
             $table->foreignId('payment_id')->constrained()->cascadeOnDelete();
             $table->foreignId('rule_id')->constrained('fraud_rules')->cascadeOnDelete();
             $table->decimal('score', 5, 2)->nullable();
-            $table->enum('status', ['pending', 'reviewed', 'confirmed_fraud'])->default('pending');
+            $table->string('status', 50)->default('pending');
             $table->foreignId('reviewed_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('reviewed_at')->nullable();
             $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->nullable();
             $table->index('payment_id');
         });
     }

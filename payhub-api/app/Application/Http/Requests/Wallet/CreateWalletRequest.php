@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la création d'un portefeuille
  */
+
 namespace App\Application\Http\Requests\Wallet;
 
 use Illuminate\Foundation\Http\FormRequest;

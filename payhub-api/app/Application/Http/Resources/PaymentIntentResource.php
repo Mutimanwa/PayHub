@@ -3,11 +3,16 @@
 /**
  * Resource pour les intentions de paiement
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\PaymentIntent\Models\PaymentIntent;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin PaymentIntent
+ */
 class PaymentIntentResource extends JsonResource
 {
     public function toArray(Request $request): array

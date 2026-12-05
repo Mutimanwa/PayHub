@@ -3,6 +3,7 @@
 /**
  * Rôles spécifiques dans une entreprise
  */
+
 namespace App\Shared\Enums;
 
 enum CompanyUserRole: string
@@ -19,7 +20,7 @@ enum CompanyUserRole: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::OWNER => 'Propriétaire',
             self::ADMIN => 'Administrateur',
             self::MANAGER => 'Gestionnaire',
@@ -42,7 +43,7 @@ enum CompanyUserRole: string
      */
     public function canManagePayments(): bool
     {
-        return !in_array($this, [self::VIEWER]);
+        return ! in_array($this, [self::VIEWER]);
     }
 
     /**
@@ -50,7 +51,7 @@ enum CompanyUserRole: string
      */
     public function priority(): int
     {
-        return match($this) {
+        return match ($this) {
             self::OWNER => 100,
             self::ADMIN => 80,
             self::MANAGER => 60,

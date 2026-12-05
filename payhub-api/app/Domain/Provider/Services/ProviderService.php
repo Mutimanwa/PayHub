@@ -3,8 +3,10 @@
 /**
  * Service de gestion des fournisseurs
  */
+
 namespace App\Domain\Provider\Services;
 
+use App\Domain\Provider\Models\CompanyProvider;
 use App\Domain\Provider\Models\Provider;
 use App\Domain\Provider\Repositories\ProviderRepository;
 use App\Shared\Enums\ProviderStatus;
@@ -23,7 +25,7 @@ class ProviderService
     public function createProvider(array $data): Provider
     {
         // Générer le slug si non fourni
-        if (!isset($data['slug'])) {
+        if (! isset($data['slug'])) {
             $data['slug'] = Str::slug($data['name']);
         }
 
@@ -72,7 +74,7 @@ class ProviderService
     /**
      * Désactive un fournisseur
      */
-    public function deactivateProvider(Provider $provider, string $reason = null): void
+    public function deactivateProvider(Provider $provider, ?string $reason = null): void
     {
         if ($provider->status === ProviderStatus::INACTIVE) {
             throw ValidationException::withMessages([
@@ -89,7 +91,7 @@ class ProviderService
     /**
      * Met en maintenance un fournisseur
      */
-    public function setMaintenanceMode(Provider $provider, string $reason = null): void
+    public function setMaintenanceMode(Provider $provider, ?string $reason = null): void
     {
         $provider->update([
             'status' => ProviderStatus::MAINTENANCE->value,
@@ -123,7 +125,7 @@ class ProviderService
     public function getAvailableProvidersForCompany(int $companyId): array
     {
         $providers = $this->providerRepository->getActiveProviders();
-        $companyProviders = \App\Domain\Provider\Models\CompanyProvider::where('company_id', $companyId)
+        $companyProviders = CompanyProvider::where('company_id', $companyId)
             ->pluck('provider_id')
             ->toArray();
 
@@ -142,7 +144,7 @@ class ProviderService
     {
         $provider = $this->providerRepository->findById($providerId);
 
-        if (!$provider) {
+        if (! $provider) {
             throw new \InvalidArgumentException('Fournisseur non trouvé.');
         }
 
@@ -154,8 +156,8 @@ class ProviderService
         return [
             'total_payments' => $totalPayments,
             'successful_payments' => $successfulPayments,
-            'success_rate' => $totalPayments > 0 
-                ? round(($successfulPayments / $totalPayments) * 100, 2) 
+            'success_rate' => $totalPayments > 0
+                ? round(($successfulPayments / $totalPayments) * 100, 2)
                 : 0,
             'total_amount' => $provider->payments()
                 ->where('status', 'success')

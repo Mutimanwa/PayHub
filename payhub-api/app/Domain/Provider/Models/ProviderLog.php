@@ -4,6 +4,7 @@
  * Modèle représentant un log d'appel à un fournisseur
  * Permet de tracer toutes les communications avec les fournisseurs
  */
+
 namespace App\Domain\Provider\Models;
 
 use App\Domain\Payment\Models\Payment;
@@ -32,6 +33,7 @@ class ProviderLog extends Model
         'response' => 'array',
         'http_code' => 'integer',
         'duration_ms' => 'integer',
+        'created_at' => 'datetime',
     ];
 
     /**
@@ -41,6 +43,8 @@ class ProviderLog extends Model
 
     /**
      * Relation : Le log appartient à un fournisseur
+     *
+     * @return BelongsTo<Provider, $this>
      */
     public function provider(): BelongsTo
     {
@@ -49,6 +53,8 @@ class ProviderLog extends Model
 
     /**
      * Relation : Le log appartient à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {

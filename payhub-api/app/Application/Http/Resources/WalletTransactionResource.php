@@ -3,11 +3,16 @@
 /**
  * Resource pour les transactions de portefeuille
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Wallet\Models\WalletTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin WalletTransaction
+ */
 class WalletTransactionResource extends JsonResource
 {
     public function toArray(Request $request): array

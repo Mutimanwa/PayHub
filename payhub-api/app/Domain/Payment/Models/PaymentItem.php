@@ -4,6 +4,7 @@
  * Modèle représentant un article d'un paiement
  * Permet de détailler les produits/services achetés
  */
+
 namespace App\Domain\Payment\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -33,6 +34,8 @@ class PaymentItem extends Model
 
     /**
      * Relation : L'article appartient à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {

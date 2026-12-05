@@ -3,11 +3,16 @@
 /**
  * Resource pour les sessions de checkout
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Checkout\Models\CheckoutSession;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin CheckoutSession
+ */
 class CheckoutSessionResource extends JsonResource
 {
     public function toArray(Request $request): array

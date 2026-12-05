@@ -4,6 +4,7 @@
  * Modèle principal représentant un paiement
  * C'est le cœur du système, toutes les transactions passent par ici
  */
+
 namespace App\Domain\Payment\Models;
 
 use App\Domain\Merchant\Models\Company;
@@ -12,7 +13,10 @@ use App\Domain\Refund\Models\Refund;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Shared\Enums\PaymentEnvironment;
 use App\Shared\Enums\PaymentStatus;
+use App\Shared\Support\DateRange;
 use App\Shared\Traits\HasUuid;
+use Database\Factories\PaymentFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -20,7 +24,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Payment extends Model
 {
-    use HasUuid, SoftDeletes;
+    use HasFactory, HasUuid, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -78,6 +82,8 @@ class Payment extends Model
 
     /**
      * Relation : Le paiement appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -86,6 +92,8 @@ class Payment extends Model
 
     /**
      * Relation : Le paiement appartient à un fournisseur
+     *
+     * @return BelongsTo<Provider, $this>
      */
     public function provider(): BelongsTo
     {
@@ -94,6 +102,8 @@ class Payment extends Model
 
     /**
      * Relation : Le paiement utilise une méthode de paiement
+     *
+     * @return BelongsTo<PaymentMethod, $this>
      */
     public function paymentMethod(): BelongsTo
     {
@@ -102,6 +112,8 @@ class Payment extends Model
 
     /**
      * Relation : Le paiement a plusieurs articles
+     *
+     * @return HasMany<PaymentItem, $this>
      */
     public function items(): HasMany
     {
@@ -110,6 +122,8 @@ class Payment extends Model
 
     /**
      * Relation : Le paiement a plusieurs métadonnées
+     *
+     * @return HasMany<PaymentMetadata, $this>
      */
     public function metadataItems(): HasMany
     {
@@ -118,6 +132,8 @@ class Payment extends Model
 
     /**
      * Relation : Le paiement a un historique de statuts
+     *
+     * @return HasMany<PaymentStatusHistory, $this>
      */
     public function statusHistories(): HasMany
     {
@@ -126,6 +142,8 @@ class Payment extends Model
 
     /**
      * Relation : Le paiement a plusieurs remboursements
+     *
+     * @return HasMany<Refund, $this>
      */
     public function refunds(): HasMany
     {
@@ -134,6 +152,8 @@ class Payment extends Model
 
     /**
      * Relation : Le paiement a plusieurs transactions de wallet
+     *
+     * @return HasMany<WalletTransaction, $this>
      */
     public function walletTransactions(): HasMany
     {
@@ -142,6 +162,8 @@ class Payment extends Model
 
     /**
      * Relation : Le paiement a plusieurs splits
+     *
+     * @return HasMany<PaymentSplit, $this>
      */
     public function splits(): HasMany
     {
@@ -199,10 +221,10 @@ class Payment extends Model
     /**
      * Transitionne vers un nouveau statut
      */
-    public function transitionTo(PaymentStatus $newStatus, string $reason = null): bool
+    public function transitionTo(PaymentStatus $newStatus, ?string $reason = null): bool
     {
         // Vérifier que la transition est valide
-        if (!$this->status->canTransitionTo($newStatus)) {
+        if (! $this->status->canTransitionTo($newStatus)) {
             return false;
         }
 
@@ -268,7 +290,7 @@ class Payment extends Model
      */
     public function scopeBetweenDates($query, string $start, string $end)
     {
-        return $query->whereBetween('created_at', [$start, $end]);
+        return $query->whereBetween('created_at', DateRange::timestamps($start, $end));
     }
 
     /**
@@ -301,5 +323,13 @@ class Payment extends Model
     public function scopeByProvider($query, int $providerId)
     {
         return $query->where('provider_id', $providerId);
+    }
+
+    /**
+     * Résout la factory associée (modèles hors App\Models).
+     */
+    protected static function newFactory(): PaymentFactory
+    {
+        return PaymentFactory::new();
     }
 }

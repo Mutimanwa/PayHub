@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la création d'un retrait
  */
+
 namespace App\Application\Http\Requests\Payout;
 
 use App\Shared\Enums\PayoutMethod;

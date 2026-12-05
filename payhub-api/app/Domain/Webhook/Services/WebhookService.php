@@ -4,6 +4,7 @@
  * Service de gestion des webhooks
  * Gère l'envoi et la réception des webhooks
  */
+
 namespace App\Domain\Webhook\Services;
 
 use App\Domain\Merchant\Models\Company;
@@ -13,7 +14,7 @@ use App\Domain\Webhook\Models\MerchantWebhookEndpoint;
 use App\Domain\Webhook\Models\ProviderWebhook;
 use App\Domain\Webhook\Models\WebhookEvent;
 use App\Domain\Webhook\Repositories\WebhookRepository;
-use App\Shared\Enums\WebhookEventType;
+use App\Shared\Enums\PaymentStatus;
 use App\Shared\Enums\WebhookStatus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -92,6 +93,7 @@ class WebhookService
                 'company_id' => $company->id,
                 'event_type' => $eventType,
             ]);
+
             return;
         }
 
@@ -125,6 +127,8 @@ class WebhookService
         $delivery = $this->webhookRepository->createDelivery([
             'company_id' => $event->company_id,
             'payment_id' => $event->payload['payment_id'] ?? null,
+            'webhook_event_id' => $event->id,
+            'endpoint_id' => $endpoint->id,
             'event' => $event->event_type,
             'payload' => array_merge($event->payload, ['signature' => $signature]),
             'status' => WebhookStatus::PENDING->value,
@@ -139,7 +143,7 @@ class WebhookService
      */
     public function processDeliveries(WebhookEvent $event): void
     {
-        $deliveries = MerchantWebhookDelivery::where('id', $event->id)->get();
+        $deliveries = MerchantWebhookDelivery::where('webhook_event_id', $event->id)->get();
 
         foreach ($deliveries as $delivery) {
             $this->sendDelivery($delivery);
@@ -155,8 +159,9 @@ class WebhookService
             // Récupérer l'endpoint
             $endpoint = $this->webhookRepository->findEndpointById($delivery->endpoint_id);
 
-            if (!$endpoint || !$endpoint->isActive()) {
+            if (! $endpoint || ! $endpoint->isActive()) {
                 $delivery->markAsFailed('Endpoint inactif ou inexistant');
+
                 return;
             }
 
@@ -254,7 +259,7 @@ class WebhookService
         // Récupérer le paiement associé
         $payment = Payment::find($webhook->payment_id);
 
-        if (!$payment) {
+        if (! $payment) {
             throw new \InvalidArgumentException('Paiement non trouvé pour ce webhook.');
         }
 
@@ -283,9 +288,9 @@ class WebhookService
     private function handlePaymentSucceeded(Payment $payment, array $payload): void
     {
         // Mettre à jour le statut du paiement
-        if ($payment->status->canTransitionTo(\App\Shared\Enums\PaymentStatus::SUCCESS)) {
+        if ($payment->status->canTransitionTo(PaymentStatus::SUCCESS)) {
             $payment->provider_transaction_id = $payload['transaction_id'] ?? null;
-            $payment->transitionTo(\App\Shared\Enums\PaymentStatus::SUCCESS, 'Confirmé par le fournisseur');
+            $payment->transitionTo(PaymentStatus::SUCCESS, 'Confirmé par le fournisseur');
         }
 
         // Mettre à jour le wallet
@@ -297,9 +302,9 @@ class WebhookService
      */
     private function handlePaymentFailed(Payment $payment, array $payload): void
     {
-        if ($payment->status->canTransitionTo(\App\Shared\Enums\PaymentStatus::FAILED)) {
+        if ($payment->status->canTransitionTo(PaymentStatus::FAILED)) {
             $payment->transitionTo(
-                \App\Shared\Enums\PaymentStatus::FAILED,
+                PaymentStatus::FAILED,
                 $payload['error_message'] ?? 'Échec du paiement'
             );
         }
@@ -310,9 +315,9 @@ class WebhookService
      */
     private function handlePaymentRefunded(Payment $payment, array $payload): void
     {
-        if ($payment->status->canTransitionTo(\App\Shared\Enums\PaymentStatus::REFUNDED)) {
+        if ($payment->status->canTransitionTo(PaymentStatus::REFUNDED)) {
             $payment->transitionTo(
-                \App\Shared\Enums\PaymentStatus::REFUNDED,
+                PaymentStatus::REFUNDED,
                 'Remboursement effectué par le fournisseur'
             );
         }
@@ -326,6 +331,7 @@ class WebhookService
     public function verifyProviderWebhookSignature(string $payload, string $signature, string $secret): bool
     {
         $expectedSignature = hash_hmac('sha256', $payload, $secret);
+
         return hash_equals($expectedSignature, $signature);
     }
 }

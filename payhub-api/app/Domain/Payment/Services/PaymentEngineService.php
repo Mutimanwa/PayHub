@@ -4,6 +4,7 @@
  * Service principal du moteur de paiement
  * Gère la création, le traitement et le suivi des paiements
  */
+
 namespace App\Domain\Payment\Services;
 
 use App\Domain\Merchant\Models\Company;
@@ -35,7 +36,7 @@ class PaymentEngineService
             $company = Company::findOrFail($data['company_id']);
 
             // Vérifier que l'entreprise peut traiter des paiements
-            if (!$company->canProcessPayments()) {
+            if (! $company->canProcessPayments()) {
                 throw ValidationException::withMessages([
                     'company_id' => ['L\'entreprise ne peut pas traiter des paiements actuellement.'],
                 ]);
@@ -57,7 +58,7 @@ class PaymentEngineService
 
             if ($providerId) {
                 $companyProvider = $this->companyProviderService->getCompanyProvider($company, $providerId);
-                if (!$companyProvider || !$companyProvider->isActive()) {
+                if (! $companyProvider || ! $companyProvider->isActive()) {
                     throw ValidationException::withMessages([
                         'provider_id' => ['Ce fournisseur n\'est pas disponible pour cette entreprise.'],
                     ]);
@@ -65,7 +66,7 @@ class PaymentEngineService
             } else {
                 // Utiliser le fournisseur par défaut
                 $companyProvider = $this->companyProviderService->getPreferredProvider($company);
-                if (!$companyProvider) {
+                if (! $companyProvider) {
                     throw ValidationException::withMessages([
                         'provider' => ['Aucun fournisseur disponible pour cette entreprise.'],
                     ]);
@@ -146,7 +147,7 @@ class PaymentEngineService
      */
     private function generateReference(): string
     {
-        return 'pay_' . Str::upper(Str::random(8)) . '_' . time();
+        return 'pay_'.Str::upper(Str::random(8)).'_'.time();
     }
 
     /**
@@ -156,7 +157,7 @@ class PaymentEngineService
     {
         return DB::transaction(function () use ($payment) {
             // Vérifier que le paiement peut être traité
-            if (!$payment->status->canTransitionTo(PaymentStatus::PROCESSING)) {
+            if (! $payment->status->canTransitionTo(PaymentStatus::PROCESSING)) {
                 throw new \InvalidArgumentException('Le paiement ne peut pas être traité actuellement.');
             }
 
@@ -184,7 +185,7 @@ class PaymentEngineService
     {
         return DB::transaction(function () use ($payment, $data) {
             // Vérifier que le paiement est dans un état valide
-            if (!$payment->status->canTransitionTo(PaymentStatus::SUCCESS)) {
+            if (! $payment->status->canTransitionTo(PaymentStatus::SUCCESS)) {
                 throw new \InvalidArgumentException('Le paiement ne peut pas être confirmé.');
             }
 
@@ -199,10 +200,10 @@ class PaymentEngineService
             // Mettre à jour le wallet
             $this->walletService->creditWallet(
                 $payment->company,
-                $payment->net_amount,
+                (float) $payment->net_amount,
                 $payment->currency,
                 $payment,
-                'Paiement #' . $payment->reference
+                'Paiement #'.$payment->reference
             );
 
             // TODO: Déclencher l'événement PaymentSucceeded
@@ -217,7 +218,7 @@ class PaymentEngineService
     public function failPayment(Payment $payment, string $reason): Payment
     {
         return DB::transaction(function () use ($payment, $reason) {
-            if (!$payment->status->canTransitionTo(PaymentStatus::FAILED)) {
+            if (! $payment->status->canTransitionTo(PaymentStatus::FAILED)) {
                 throw new \InvalidArgumentException('Le paiement ne peut pas être marqué comme échoué.');
             }
 
@@ -232,10 +233,10 @@ class PaymentEngineService
     /**
      * Annule un paiement
      */
-    public function cancelPayment(Payment $payment, string $reason = null): Payment
+    public function cancelPayment(Payment $payment, ?string $reason = null): Payment
     {
         return DB::transaction(function () use ($payment, $reason) {
-            if (!$payment->canBeCancelled()) {
+            if (! $payment->canBeCancelled()) {
                 throw new \InvalidArgumentException('Ce paiement ne peut pas être annulé.');
             }
 
@@ -266,7 +267,7 @@ class PaymentEngineService
         }
 
         // Vérifier si le paiement a expiré
-        if ($payment->expires_at && $payment->expires_at->isPast() && !$payment->isFinal()) {
+        if ($payment->expires_at && $payment->expires_at->isPast()) {
             $payment->transitionTo(PaymentStatus::EXPIRED, 'Délai de paiement expiré');
             $payment->refresh();
         }
@@ -280,6 +281,22 @@ class PaymentEngineService
             'is_final' => $payment->isFinal(),
             'paid_at' => $payment->paid_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * Récupère un paiement par son identifiant interne
+     */
+    /**
+     * Statistiques de paiement agrégées pour une entreprise.
+     */
+    public function getStatsForCompany(int $companyId): array
+    {
+        return $this->paymentRepository->getStatsForCompany($companyId);
+    }
+
+    public function getPayment(int $id): ?Payment
+    {
+        return $this->paymentRepository->findById($id);
     }
 
     /**

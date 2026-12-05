@@ -4,6 +4,7 @@
  * Modèle représentant l'historique des statuts d'un paiement
  * Permet de tracer toutes les transitions de statut
  */
+
 namespace App\Domain\Payment\Models;
 
 use App\Domain\Identity\Models\User;
@@ -40,6 +41,8 @@ class PaymentStatusHistory extends Model
 
     /**
      * Relation : L'historique appartient à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {
@@ -48,6 +51,8 @@ class PaymentStatusHistory extends Model
 
     /**
      * Relation : L'historique a été créé par un utilisateur
+     *
+     * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {

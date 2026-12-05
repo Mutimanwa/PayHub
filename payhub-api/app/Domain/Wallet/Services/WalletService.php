@@ -4,13 +4,13 @@
  * Service de gestion des portefeuilles
  * Gère les opérations de crédit, débit et solde
  */
+
 namespace App\Domain\Wallet\Services;
 
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\Repositories\WalletRepository;
-use App\Domain\Wallet\Repositories\WalletTransactionRepository;
 use App\Shared\Enums\WalletStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,8 +18,7 @@ use Illuminate\Validation\ValidationException;
 class WalletService
 {
     public function __construct(
-        private readonly WalletRepository $walletRepository,
-        private readonly WalletTransactionRepository $transactionRepository
+        private readonly WalletRepository $walletRepository
     ) {}
 
     /**
@@ -29,7 +28,7 @@ class WalletService
     {
         // Vérifier si un portefeuille existe déjà dans cette devise
         $existing = $this->walletRepository->findByCompanyAndCurrency($company->id, $currency);
-        
+
         if ($existing) {
             throw ValidationException::withMessages([
                 'currency' => ['Un portefeuille existe déjà dans cette devise pour cette entreprise.'],
@@ -54,12 +53,12 @@ class WalletService
         float $amount,
         string $currency,
         ?Payment $payment = null,
-        string $description = null
+        ?string $description = null
     ): Wallet {
         return DB::transaction(function () use ($company, $amount, $currency, $payment, $description) {
             $wallet = $this->getOrCreateWallet($company, $currency);
 
-            if (!$wallet->isActive()) {
+            if (! $wallet->isActive()) {
                 throw new \InvalidArgumentException('Le portefeuille est inactif ou gelé.');
             }
 
@@ -86,12 +85,12 @@ class WalletService
         float $amount,
         string $currency,
         ?Payment $payment = null,
-        string $description = null
+        ?string $description = null
     ): Wallet {
         return DB::transaction(function () use ($company, $amount, $currency, $payment, $description) {
             $wallet = $this->getOrCreateWallet($company, $currency);
 
-            if (!$wallet->isActive()) {
+            if (! $wallet->isActive()) {
                 throw new \InvalidArgumentException('Le portefeuille est inactif ou gelé.');
             }
 
@@ -117,7 +116,7 @@ class WalletService
     {
         $wallet = $this->walletRepository->findByCompanyAndCurrency($company->id, $currency);
 
-        if (!$wallet) {
+        if (! $wallet) {
             $wallet = $this->createWallet($company, $currency);
         }
 
@@ -131,7 +130,7 @@ class WalletService
     {
         $wallet = $this->walletRepository->findByCompanyAndCurrency($company->id, $currency);
 
-        if (!$wallet) {
+        if (! $wallet) {
             return [
                 'balance' => 0,
                 'available_balance' => 0,
@@ -176,7 +175,7 @@ class WalletService
     {
         $wallet = $this->walletRepository->findByCompanyAndCurrency($company->id, $currency);
 
-        if (!$wallet) {
+        if (! $wallet) {
             throw new \InvalidArgumentException('Portefeuille non trouvé pour cette devise.');
         }
 
@@ -190,7 +189,7 @@ class WalletService
     {
         $wallet = $this->walletRepository->findByCompanyAndCurrency($company->id, $currency);
 
-        if (!$wallet) {
+        if (! $wallet) {
             throw new \InvalidArgumentException('Portefeuille non trouvé pour cette devise.');
         }
 
@@ -204,7 +203,7 @@ class WalletService
     {
         $wallet = $this->walletRepository->findByCompanyAndCurrency($company->id, $currency);
 
-        if (!$wallet) {
+        if (! $wallet) {
             throw new \InvalidArgumentException('Portefeuille non trouvé pour cette devise.');
         }
 
@@ -218,7 +217,7 @@ class WalletService
     {
         $wallet = $this->walletRepository->findByCompanyAndCurrency($company->id, $currency);
 
-        if (!$wallet) {
+        if (! $wallet) {
             throw new \InvalidArgumentException('Portefeuille non trouvé pour cette devise.');
         }
 

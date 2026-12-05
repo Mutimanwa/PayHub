@@ -4,6 +4,7 @@
  * Modèle représentant une session de paiement (checkout)
  * Permet de créer des liens de paiement sécurisés
  */
+
 namespace App\Domain\Checkout\Models;
 
 use App\Domain\Merchant\Models\Company;
@@ -52,6 +53,8 @@ class CheckoutSession extends Model
 
     /**
      * Relation : La session appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -60,6 +63,8 @@ class CheckoutSession extends Model
 
     /**
      * Relation : La session est liée à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {
@@ -79,7 +84,7 @@ class CheckoutSession extends Model
      */
     public function isValid(): bool
     {
-        return $this->status->canBeProcessed() 
+        return $this->status->canBeProcessed()
             && ($this->expires_at === null || $this->expires_at->isFuture());
     }
 
@@ -120,7 +125,7 @@ class CheckoutSession extends Model
      */
     public function getCheckoutUrl(): string
     {
-        return config('app.url') . '/checkout/' . $this->token;
+        return config('app.url').'/checkout/'.$this->token;
     }
 
     /**

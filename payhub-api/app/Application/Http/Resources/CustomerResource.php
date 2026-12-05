@@ -3,11 +3,16 @@
 /**
  * Resource pour les clients
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Customer\Models\Customer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin Customer
+ */
 class CustomerResource extends JsonResource
 {
     public function toArray(Request $request): array

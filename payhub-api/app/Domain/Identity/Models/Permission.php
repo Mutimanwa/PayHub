@@ -4,6 +4,7 @@
  * Modèle représentant une permission dans le système
  * Une permission est une action autorisée sur une ressource
  */
+
 namespace App\Domain\Identity\Models;
 
 use App\Shared\Enums\PermissionEnum;
@@ -42,6 +43,7 @@ class Permission extends Model
     {
         try {
             PermissionEnum::from($this->name);
+
             return true;
         } catch (\ValueError $e) {
             return false;
@@ -79,11 +81,11 @@ class Permission extends Model
     {
         $permissions = array_filter(
             PermissionEnum::cases(),
-            fn($p) => $p->group() === $group
+            fn ($p) => $p->group() === $group
         );
-        
-        $names = array_map(fn($p) => $p->value, $permissions);
-        
+
+        $names = array_map(fn ($p) => $p->value, $permissions);
+
         return $query->whereIn('name', $names);
     }
 }

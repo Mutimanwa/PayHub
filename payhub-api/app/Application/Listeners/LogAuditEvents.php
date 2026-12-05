@@ -3,14 +3,14 @@
 /**
  * Listener pour journaliser les événements d'audit
  */
+
 namespace App\Application\Listeners;
 
 use App\Domain\Audit\Services\AuditService;
-use App\Shared\Enums\AuditAction;
-use App\Shared\Enums\AuditResourceType;
+use App\Domain\Identity\Models\User;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
-use Illuminate\Auth\Events\Failed;
 
 class LogAuditEvents
 {
@@ -41,7 +41,9 @@ class LogAuditEvents
      */
     private function handleLogin(Login $event): void
     {
-        $this->auditService->logLogin($event->user);
+        if ($event->user instanceof User) {
+            $this->auditService->logLogin($event->user);
+        }
     }
 
     /**
@@ -49,7 +51,7 @@ class LogAuditEvents
      */
     private function handleLogout(Logout $event): void
     {
-        if ($event->user) {
+        if ($event->user instanceof User) {
             $this->auditService->logLogout($event->user);
         }
     }

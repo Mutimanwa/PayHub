@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la création d'une règle de frais
  */
+
 namespace App\Application\Http\Requests\Fee;
 
 use App\Shared\Enums\FeeType;

@@ -4,6 +4,7 @@
  * Modèle représentant une transaction de portefeuille
  * Historique complet de toutes les opérations
  */
+
 namespace App\Domain\Wallet\Models;
 
 use App\Domain\Payment\Models\Payment;
@@ -34,6 +35,7 @@ class WalletTransaction extends Model
         'amount' => 'decimal:4',
         'balance_before' => 'decimal:4',
         'balance_after' => 'decimal:4',
+        'created_at' => 'datetime',
     ];
 
     /**
@@ -43,6 +45,8 @@ class WalletTransaction extends Model
 
     /**
      * Relation : La transaction appartient à un portefeuille
+     *
+     * @return BelongsTo<Wallet, $this>
      */
     public function wallet(): BelongsTo
     {
@@ -51,6 +55,8 @@ class WalletTransaction extends Model
 
     /**
      * Relation : La transaction peut être liée à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {
@@ -86,7 +92,7 @@ class WalletTransaction extends Model
      */
     public function getAbsoluteAmountAttribute(): float
     {
-        return abs($this->amount);
+        return abs((float) $this->amount);
     }
 
     /**

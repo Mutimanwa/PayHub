@@ -3,10 +3,10 @@
 /**
  * Repository pour les règles de frais
  */
+
 namespace App\Domain\Fee\Repositories;
 
 use App\Domain\Fee\Models\FeeRule;
-use App\Shared\Enums\FeeType;
 use Illuminate\Support\Collection;
 
 class FeeRepository

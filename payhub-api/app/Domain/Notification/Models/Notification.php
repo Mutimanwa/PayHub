@@ -4,14 +4,16 @@
  * Modèle représentant une notification
  * Gère l'envoi et le suivi des notifications
  */
+
 namespace App\Domain\Notification\Models;
 
+use App\Domain\Identity\Models\User;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
-use App\Domain\Identity\Models\User;
 use App\Shared\Enums\NotificationChannel;
 use App\Shared\Enums\NotificationStatus;
 use App\Shared\Enums\NotificationType;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -61,6 +63,8 @@ class Notification extends Model
 
     /**
      * Relation : La notification appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -69,6 +73,8 @@ class Notification extends Model
 
     /**
      * Relation : La notification est liée à un utilisateur
+     *
+     * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
@@ -77,6 +83,8 @@ class Notification extends Model
 
     /**
      * Relation : La notification est liée à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {
@@ -178,7 +186,7 @@ class Notification extends Model
     public function prepareRetry(): void
     {
         $this->attempts++;
-        $this->status = NotificationStatus::PENDING->value;
+        $this->status = NotificationStatus::PENDING;
         $this->next_retry_at = $this->calculateNextRetry();
         $this->save();
     }
@@ -186,9 +194,10 @@ class Notification extends Model
     /**
      * Calcule le prochain délai de retry
      */
-    private function calculateNextRetry(): \DateTime
+    private function calculateNextRetry(): Carbon
     {
         $delay = min(pow(2, $this->attempts - 1), 3600) * 5;
+
         return now()->addSeconds($delay);
     }
 
@@ -211,7 +220,7 @@ class Notification extends Model
         ])->where('attempts', '<', 'max_attempts')
             ->where(function ($q) {
                 $q->whereNull('next_retry_at')
-                  ->orWhere('next_retry_at', '<=', now());
+                    ->orWhere('next_retry_at', '<=', now());
             });
     }
 

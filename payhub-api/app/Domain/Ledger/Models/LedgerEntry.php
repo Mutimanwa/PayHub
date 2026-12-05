@@ -4,6 +4,7 @@
  * Modèle représentant une écriture comptable (Ledger)
  * Enregistrement comptable de toutes les opérations financières
  */
+
 namespace App\Domain\Ledger\Models;
 
 use App\Domain\Merchant\Models\Company;
@@ -37,6 +38,8 @@ class LedgerEntry extends Model
 
     /**
      * Relation : L'écriture appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -45,6 +48,8 @@ class LedgerEntry extends Model
 
     /**
      * Relation : L'écriture peut être liée à un portefeuille
+     *
+     * @return BelongsTo<Wallet, $this>
      */
     public function wallet(): BelongsTo
     {

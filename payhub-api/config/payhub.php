@@ -35,4 +35,28 @@ return [
         'timeout' => (int) env('WEBHOOK_TIMEOUT_SECONDS', 10),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Quotas de requêtes par minute
+    |--------------------------------------------------------------------------
+    */
+    'rate_limits' => [
+        'api_key' => (int) env('API_RATE_LIMIT_PER_MINUTE', 100),
+        'user' => (int) env('USER_RATE_LIMIT_PER_MINUTE', 300),
+        'guest' => (int) env('GUEST_RATE_LIMIT_PER_MINUTE', 120),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Paramètres d'initialisation (seeders)
+    |--------------------------------------------------------------------------
+    | Centralisés ici pour rester fonctionnels avec `php artisan config:cache`.
+    */
+    'seeders' => [
+        'seed_demo' => (bool) env('PAYHUB_SEED_DEMO', false),
+        'superadmin_email' => env('PAYHUB_SUPERADMIN_EMAIL'),
+        'superadmin_password' => env('PAYHUB_SUPERADMIN_PASSWORD'),
+        'demo_password' => env('PAYHUB_DEMO_PASSWORD', 'password123'),
+    ],
+
 ];

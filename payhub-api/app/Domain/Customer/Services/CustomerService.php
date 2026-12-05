@@ -3,6 +3,7 @@
 /**
  * Service de gestion des clients
  */
+
 namespace App\Domain\Customer\Services;
 
 use App\Domain\Customer\Models\Customer;
@@ -82,7 +83,7 @@ class CustomerService
     {
         $customer = $this->customerRepository->findById($customerId);
 
-        if (!$customer) {
+        if (! $customer) {
             throw new \InvalidArgumentException('Client non trouvé.');
         }
 

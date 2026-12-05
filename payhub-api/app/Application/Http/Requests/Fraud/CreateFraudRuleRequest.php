@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la création d'une règle de fraude
  */
+
 namespace App\Application\Http\Requests\Fraud;
 
 use App\Shared\Enums\FraudRuleAction;

@@ -4,6 +4,7 @@
  * Modèle représentant un paiement fractionné
  * Permet de répartir un paiement entre plusieurs bénéficiaires
  */
+
 namespace App\Domain\Payment\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -26,14 +27,19 @@ class PaymentSplit extends Model
     /**
      * Les attributs qui doivent être castés
      */
+    public $timestamps = false;
+
     protected $casts = [
         'amount' => 'decimal:2',
         'percentage' => 'decimal:2',
         'completed_at' => 'datetime',
+        'created_at' => 'datetime',
     ];
 
     /**
      * Relation : Le split appartient à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {

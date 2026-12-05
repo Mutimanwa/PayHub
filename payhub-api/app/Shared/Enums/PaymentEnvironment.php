@@ -3,6 +3,7 @@
 /**
  * Environnements pour les paiements
  */
+
 namespace App\Shared\Enums;
 
 enum PaymentEnvironment: string
@@ -12,7 +13,7 @@ enum PaymentEnvironment: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::SANDBOX => 'Sandbox (Test)',
             self::PRODUCTION => 'Production (Live)',
         };

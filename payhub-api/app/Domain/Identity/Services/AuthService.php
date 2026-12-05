@@ -4,6 +4,7 @@
  * Service d'authentification
  * Gère l'inscription, la connexion et la déconnexion des utilisateurs
  */
+
 namespace App\Domain\Identity\Services;
 
 use App\Domain\Identity\Models\User;
@@ -52,21 +53,21 @@ class AuthService
     {
         $user = $this->userRepository->findByEmail($credentials['email']);
 
-        if (!$user) {
+        if (! $user) {
             throw ValidationException::withMessages([
                 'email' => ['Les identifiants sont incorrects.'],
             ]);
         }
 
-        // Vérifier le mot de passe
-        if (!Hash::check($credentials['password'], $user->password)) {
+        // Vérifier le mot de passe (message identique à l'email inconnu pour éviter l'énumération)
+        if (! Hash::check($credentials['password'], $user->password)) {
             throw ValidationException::withMessages([
-                'password' => ['Le mot de passe est incorrect.'],
+                'email' => ['Les identifiants sont incorrects.'],
             ]);
         }
 
         // Vérifier le statut
-        if (!$user->canLogin()) {
+        if (! $user->canLogin()) {
             throw ValidationException::withMessages([
                 'email' => ['Ce compte a été désactivé ou bloqué.'],
             ]);
@@ -83,7 +84,7 @@ class AuthService
      */
     public function verifyTwoFactor(User $user, string $code): bool
     {
-        if (!$user->two_factor_enabled) {
+        if (! $user->two_factor_enabled) {
             return true;
         }
 
@@ -98,8 +99,8 @@ class AuthService
     public function generatePasswordResetToken(string $email): string
     {
         $user = $this->userRepository->findByEmail($email);
-        
-        if (!$user) {
+
+        if (! $user) {
             throw ValidationException::withMessages([
                 'email' => ['Aucun utilisateur trouvé avec cet email.'],
             ]);
@@ -107,7 +108,7 @@ class AuthService
 
         // Générer un token
         $token = bin2hex(random_bytes(32));
-        
+
         // Sauvegarder dans la table password_reset_tokens
         \DB::table('password_reset_tokens')->updateOrInsert(
             ['email' => $email],
@@ -126,7 +127,7 @@ class AuthService
             ->where('email', $email)
             ->first();
 
-        if (!$record || !Hash::check($token, $record->token)) {
+        if (! $record || ! Hash::check($token, $record->token)) {
             throw ValidationException::withMessages([
                 'token' => ['Le token de réinitialisation est invalide.'],
             ]);
@@ -140,8 +141,8 @@ class AuthService
         }
 
         $user = $this->userRepository->findByEmail($email);
-        
-        if (!$user) {
+
+        if (! $user) {
             throw ValidationException::withMessages([
                 'email' => ['Aucun utilisateur trouvé avec cet email.'],
             ]);

@@ -4,14 +4,25 @@
  * Modèle pour le cache des rapports
  * Optimise la génération des rapports fréquents
  */
+
 namespace App\Domain\Reporting\Models;
 
 use App\Domain\Merchant\Models\Company;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property-read Carbon|null $period_start
+ * @property-read Carbon|null $period_end
+ */
 class ReportCache extends Model
 {
+    protected $table = 'report_cache';
+
+    public $timestamps = false;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -30,18 +41,37 @@ class ReportCache extends Model
      */
     protected $casts = [
         'data' => 'array',
-        'period_start' => 'date',
-        'period_end' => 'date',
         'generated_at' => 'datetime',
         'expires_at' => 'datetime',
     ];
 
     /**
      * Relation : Le cache appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+
+    /**
+     * Stocke les bornes au format SQL DATE (Y-m-d) quelle que soit l'entrée.
+     */
+    protected function periodStart(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value) => $value === null ? null : Carbon::parse($value)->startOfDay(),
+            set: fn ($value) => $value === null ? null : Carbon::parse($value)->toDateString(),
+        );
+    }
+
+    protected function periodEnd(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value) => $value === null ? null : Carbon::parse($value)->startOfDay(),
+            set: fn ($value) => $value === null ? null : Carbon::parse($value)->toDateString(),
+        );
     }
 
     /**
@@ -57,8 +87,8 @@ class ReportCache extends Model
      */
     public function scopeForPeriod($query, string $start, string $end)
     {
-        return $query->where('period_start', $start)
-            ->where('period_end', $end);
+        return $query->where('period_start', Carbon::parse($start)->toDateString())
+            ->where('period_end', Carbon::parse($end)->toDateString());
     }
 
     /**

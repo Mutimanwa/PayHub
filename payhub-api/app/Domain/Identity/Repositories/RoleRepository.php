@@ -4,6 +4,7 @@
  * Repository pour les rôles
  * Gère l'accès aux données des rôles
  */
+
 namespace App\Domain\Identity\Repositories;
 
 use App\Domain\Identity\Models\Role;
@@ -58,7 +59,7 @@ class RoleRepository
     {
         $role->fill($data);
         $role->save();
-        
+
         return $role;
     }
 
@@ -84,11 +85,11 @@ class RoleRepository
     public function nameExists(string $name, ?int $excludeRoleId = null): bool
     {
         $query = Role::where('name', $name);
-        
+
         if ($excludeRoleId) {
             $query->where('id', '!=', $excludeRoleId);
         }
-        
+
         return $query->exists();
     }
 }

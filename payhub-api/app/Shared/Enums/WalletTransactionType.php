@@ -3,6 +3,7 @@
 /**
  * Types de transactions de portefeuille
  */
+
 namespace App\Shared\Enums;
 
 enum WalletTransactionType: string
@@ -19,7 +20,7 @@ enum WalletTransactionType: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::CREDIT => 'Crédit',
             self::DEBIT => 'Débit',
             self::FEE => 'Frais',

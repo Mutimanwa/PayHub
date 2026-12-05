@@ -4,8 +4,10 @@
  * Service de calcul des frais
  * Calcule les frais de transaction selon les règles configurées
  */
+
 namespace App\Domain\Payment\Services;
 
+use App\Domain\Fee\Models\FeeRule;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Provider\Models\Provider;
 
@@ -44,7 +46,7 @@ class FeeCalculationService
     {
         // Chercher une règle spécifique (company + provider)
         if ($provider) {
-            $rule = \App\Domain\Fee\Models\FeeRule::where('company_id', $company->id)
+            $rule = FeeRule::where('company_id', $company->id)
                 ->where('provider_id', $provider->id)
                 ->first();
 
@@ -57,7 +59,7 @@ class FeeCalculationService
         }
 
         // Chercher une règle spécifique à l'entreprise
-        $rule = \App\Domain\Fee\Models\FeeRule::where('company_id', $company->id)
+        $rule = FeeRule::where('company_id', $company->id)
             ->whereNull('provider_id')
             ->first();
 

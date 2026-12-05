@@ -4,12 +4,14 @@
  * Service de gestion des sessions de checkout
  * Crée et gère les liens de paiement
  */
+
 namespace App\Domain\Checkout\Services;
 
 use App\Domain\Checkout\Models\CheckoutSession;
 use App\Domain\Checkout\Repositories\CheckoutRepository;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Services\PaymentEngineService;
+use App\Shared\Enums\CheckoutStatus;
 use App\Shared\Enums\PaymentStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -110,7 +112,7 @@ class CheckoutSessionService
     private function generateUniqueToken(): string
     {
         do {
-            $token = 'cs_' . Str::random(32);
+            $token = 'cs_'.Str::random(32);
         } while ($this->checkoutRepository->findByToken($token) !== null);
 
         return $token;
@@ -123,12 +125,12 @@ class CheckoutSessionService
     {
         $session = $this->checkoutRepository->findByToken($token);
 
-        if (!$session) {
+        if (! $session) {
             return null;
         }
 
         // Vérifier si la session a expiré
-        if ($session->isExpired() && !$session->status->isFinal()) {
+        if ($session->isExpired() && ! $session->status->isFinal()) {
             $session->markAsExpired();
             $session->refresh();
         }
@@ -143,14 +145,14 @@ class CheckoutSessionService
     {
         $session = $this->getSession($token);
 
-        if (!$session) {
+        if (! $session) {
             return [
                 'valid' => false,
                 'error' => 'Session de paiement introuvable.',
             ];
         }
 
-        if (!$session->isValid()) {
+        if (! $session->isValid()) {
             return [
                 'valid' => false,
                 'error' => 'Cette session de paiement n\'est plus valide.',
@@ -171,14 +173,14 @@ class CheckoutSessionService
     {
         $session = $this->getSession($token);
 
-        if (!$session) {
+        if (! $session) {
             return [
                 'success' => false,
                 'error' => 'Session de paiement introuvable.',
             ];
         }
 
-        if (!$session->isValid()) {
+        if (! $session->isValid()) {
             return [
                 'success' => false,
                 'error' => 'Cette session de paiement n\'est plus valide.',
@@ -219,18 +221,18 @@ class CheckoutSessionService
     /**
      * Annule une session de checkout
      */
-    public function cancelSession(string $token, string $reason = null): array
+    public function cancelSession(string $token, ?string $reason = null): array
     {
         $session = $this->getSession($token);
 
-        if (!$session) {
+        if (! $session) {
             return [
                 'success' => false,
                 'error' => 'Session de paiement introuvable.',
             ];
         }
 
-        if (!$session->status->canBeCancelled()) {
+        if (! $session->status->canBeCancelled()) {
             return [
                 'success' => false,
                 'error' => 'Cette session ne peut pas être annulée.',

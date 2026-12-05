@@ -3,11 +3,16 @@
 /**
  * Resource pour les remboursements
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Refund\Models\Refund;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin Refund
+ */
 class RefundResource extends JsonResource
 {
     public function toArray(Request $request): array

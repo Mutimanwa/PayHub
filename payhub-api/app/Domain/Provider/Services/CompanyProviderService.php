@@ -3,6 +3,7 @@
 /**
  * Service de gestion des configurations fournisseurs d'entreprise
  */
+
 namespace App\Domain\Provider\Services;
 
 use App\Domain\Merchant\Models\Company;
@@ -26,7 +27,7 @@ class CompanyProviderService
     {
         $provider = $this->providerRepository->findById($providerId);
 
-        if (!$provider) {
+        if (! $provider) {
             throw ValidationException::withMessages([
                 'provider_id' => ['Le fournisseur spécifié n\'existe pas.'],
             ]);
@@ -81,7 +82,7 @@ class CompanyProviderService
             $providerId
         );
 
-        if (!$companyProvider) {
+        if (! $companyProvider) {
             throw ValidationException::withMessages([
                 'provider_id' => ['Ce fournisseur n\'est pas configuré pour cette entreprise.'],
             ]);
@@ -112,7 +113,7 @@ class CompanyProviderService
             $providerId
         );
 
-        if (!$companyProvider || !$companyProvider->isActive()) {
+        if (! $companyProvider || ! $companyProvider->isActive()) {
             throw ValidationException::withMessages([
                 'provider_id' => ['Ce fournisseur n\'est pas disponible pour cette entreprise.'],
             ]);
@@ -153,7 +154,7 @@ class CompanyProviderService
     public function getCompanyProviders(Company $company): array
     {
         $providers = $this->companyProviderRepository->getByCompanyId($company->id);
-        
+
         return $providers->map(function ($companyProvider) {
             return [
                 'id' => $companyProvider->id,
@@ -180,24 +181,24 @@ class CompanyProviderService
         try {
             // Appeler une endpoint de test du fournisseur
             // $status = $this->providerHealthChecker->check($companyProvider);
-            
+
             // Simuler un statut
             $status = ProviderHealthStatus::HEALTHY;
-            
+
             $this->companyProviderRepository->updateHealthStatus(
                 $companyProvider->id,
                 $status
             );
-            
+
             return $status;
         } catch (\Exception $e) {
             $status = ProviderHealthStatus::UNHEALTHY;
-            
+
             $this->companyProviderRepository->updateHealthStatus(
                 $companyProvider->id,
                 $status
             );
-            
+
             return $status;
         }
     }
@@ -209,7 +210,7 @@ class CompanyProviderService
     {
         // Essayer d'abord le fournisseur par défaut
         $default = $this->companyProviderRepository->getDefaultByCompanyId($company->id);
-        
+
         if ($default && $default->isAvailable() && $default->isActive()) {
             return $default;
         }

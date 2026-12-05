@@ -4,6 +4,7 @@
  * Statuts possibles pour un paiement
  * Représente le cycle de vie complet d'une transaction
  */
+
 namespace App\Shared\Enums;
 
 enum PaymentStatus: string
@@ -24,7 +25,7 @@ enum PaymentStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::CREATED => 'Créé',
             self::VALIDATING => 'En validation',
             self::PENDING => 'En attente',
@@ -89,7 +90,7 @@ enum PaymentStatus: string
      */
     public function allowedTransitions(): array
     {
-        return match($this) {
+        return match ($this) {
             self::CREATED => [self::VALIDATING, self::PENDING, self::CANCELLED, self::EXPIRED],
             self::VALIDATING => [self::PENDING, self::FAILED, self::CANCELLED],
             self::PENDING => [self::PROCESSING, self::SUCCESS, self::FAILED, self::CANCELLED, self::EXPIRED],

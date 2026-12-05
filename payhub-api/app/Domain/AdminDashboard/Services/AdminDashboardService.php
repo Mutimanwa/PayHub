@@ -4,16 +4,19 @@
  * Service du tableau de bord administrateur
  * Fournit des statistiques globales pour la supervision de la plateforme
  */
+
 namespace App\Domain\AdminDashboard\Services;
 
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Fraud\Models\FraudAlert;
+use App\Domain\Identity\Models\User;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Provider\Models\Provider;
-use App\Domain\User\Models\User;
+use App\Domain\Refund\Models\Refund;
 use App\Domain\Wallet\Models\Wallet;
 use App\Shared\Enums\PaymentStatus;
-use Carbon\Carbon;
+use App\Shared\Support\SqlExpression;
 use Illuminate\Support\Facades\DB;
 
 class AdminDashboardService
@@ -24,6 +27,9 @@ class AdminDashboardService
     public function getSummary(): array
     {
         return [
+            'users_count' => User::count(),
+            'companies_count' => Company::count(),
+            'payments_count' => Payment::count(),
             'metrics' => $this->getMetrics(),
             'charts' => $this->getChartData(),
             'recent_activity' => $this->getRecentActivity(),
@@ -106,7 +112,7 @@ class AdminDashboardService
         // Revenus par mois
         $monthlyRevenue = Payment::where('status', PaymentStatus::SUCCESS->value)
             ->where('created_at', '>=', now()->subMonths(12))
-            ->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as month, SUM(amount) as revenue, SUM(fee) as fees')
+            ->selectRaw(SqlExpression::yearMonth('created_at').' as month, SUM(amount) as revenue, SUM(fee) as fees')
             ->groupBy('month')
             ->orderBy('month', 'asc')
             ->get();
@@ -122,45 +128,48 @@ class AdminDashboardService
 
         // Nouvelles entreprises par mois
         $newCompanies = Company::where('created_at', '>=', now()->subMonths(12))
-            ->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as month, COUNT(*) as count')
+            ->selectRaw(SqlExpression::yearMonth('created_at').' as month, COUNT(*) as count')
             ->groupBy('month')
             ->orderBy('month', 'asc')
             ->get();
 
         return [
-            'daily_payments' => $dailyPayments->map(function ($item) {
+            'daily_payments' => $dailyPayments->map(function (Payment $item): array {
                 return [
-                    'date' => $item->date,
-                    'count' => $item->count,
-                    'amount' => (float) $item->total,
+                    'date' => (string) $item->getAttribute('date'),
+                    'count' => (int) $item->getAttribute('count'),
+                    'amount' => (float) $item->getAttribute('total'),
                 ];
             }),
-            'payments_by_status' => $paymentsByStatus->map(function ($item) {
+            'payments_by_status' => $paymentsByStatus->map(function (Payment $item): array {
                 return [
-                    'status' => $item->status,
-                    'label' => PaymentStatus::tryFrom($item->status)?->label() ?? $item->status,
-                    'count' => $item->count,
+                    'status' => $item->status->value,
+                    'label' => $item->status->label(),
+                    'count' => (int) $item->getAttribute('count'),
                 ];
             }),
-            'monthly_revenue' => $monthlyRevenue->map(function ($item) {
+            'monthly_revenue' => $monthlyRevenue->map(function (Payment $item): array {
+                $revenue = (float) $item->getAttribute('revenue');
+                $fees = (float) $item->getAttribute('fees');
+
                 return [
-                    'month' => $item->month,
-                    'revenue' => (float) $item->revenue,
-                    'fees' => (float) $item->fees,
-                    'net' => (float) ($item->revenue - $item->fees),
+                    'month' => (string) $item->getAttribute('month'),
+                    'revenue' => $revenue,
+                    'fees' => $fees,
+                    'net' => $revenue - $fees,
                 ];
             }),
-            'payments_by_provider' => $paymentsByProvider->map(function ($item) {
+            'payments_by_provider' => $paymentsByProvider->map(function (Payment $item): array {
                 return [
-                    'provider' => $item->provider?->name ?? 'N/A',
-                    'count' => $item->count,
-                    'amount' => (float) $item->total,
+                    'provider' => $item->provider->name ?? 'N/A',
+                    'count' => (int) $item->getAttribute('count'),
+                    'amount' => (float) $item->getAttribute('total'),
                 ];
             }),
-            'new_companies' => $newCompanies->map(function ($item) {
+            'new_companies' => $newCompanies->map(function (Company $item): array {
                 return [
-                    'month' => $item->month,
-                    'count' => $item->count,
+                    'month' => (string) $item->getAttribute('month'),
+                    'count' => (int) $item->getAttribute('count'),
                 ];
             }),
         ];
@@ -194,8 +203,8 @@ class AdminDashboardService
                     'amount' => (float) $payment->amount,
                     'currency' => $payment->currency,
                     'status' => $payment->status_label,
-                    'company' => $payment->company?->name ?? 'N/A',
-                    'provider' => $payment->provider?->name ?? 'N/A',
+                    'company' => $payment->company->name ?? 'N/A',
+                    'provider' => $payment->provider->name ?? 'N/A',
                     'created_at' => $payment->created_at?->toIso8601String(),
                 ];
             }),
@@ -213,8 +222,8 @@ class AdminDashboardService
                 return [
                     'id' => $log->id,
                     'action' => $log->action_label,
-                    'user' => $log->user?->full_name ?? 'Système',
-                    'company' => $log->company?->name ?? 'N/A',
+                    'user' => $log->user->full_name ?? 'Système',
+                    'company' => $log->company->name ?? 'N/A',
                     'created_at' => $log->created_at?->toIso8601String(),
                 ];
             }),
@@ -255,6 +264,7 @@ class AdminDashboardService
     {
         try {
             DB::connection()->getPdo();
+
             return true;
         } catch (\Exception $e) {
             return false;
@@ -284,6 +294,7 @@ class AdminDashboardService
     {
         try {
             cache()->put('health_check', 'ok', 10);
+
             return cache()->get('health_check') === 'ok';
         } catch (\Exception $e) {
             return false;
@@ -334,7 +345,7 @@ class AdminDashboardService
                 'total_amount' => (float) ($company->payments_sum_amount ?? 0),
                 'created_at' => $company->created_at?->toIso8601String(),
             ];
-        });
+        })->values()->all();
     }
 
     /**
@@ -368,7 +379,7 @@ class AdminDashboardService
         }
 
         // Vérifier les remboursements en attente
-        $pendingRefunds = \App\Domain\Refund\Models\Refund::where('status', 'pending')->count();
+        $pendingRefunds = Refund::where('status', 'pending')->count();
         if ($pendingRefunds > 5) {
             $alerts[] = [
                 'level' => 'info',
@@ -378,7 +389,7 @@ class AdminDashboardService
         }
 
         // Vérifier les alertes de fraude
-        $fraudAlerts = \App\Domain\Fraud\Models\FraudAlert::where('status', 'pending')->count();
+        $fraudAlerts = FraudAlert::where('status', 'pending')->count();
         if ($fraudAlerts > 0) {
             $alerts[] = [
                 'level' => 'danger',
@@ -418,7 +429,7 @@ class AdminDashboardService
             'error_rate' => $errorRate,
             'peak_requests' => DB::table('api_requests')
                 ->where('created_at', '>=', now()->subDay())
-                ->selectRaw('HOUR(created_at) as hour, COUNT(*) as count')
+                ->selectRaw(SqlExpression::hour('created_at').' as hour, COUNT(*) as count')
                 ->groupBy('hour')
                 ->orderBy('count', 'desc')
                 ->first(),

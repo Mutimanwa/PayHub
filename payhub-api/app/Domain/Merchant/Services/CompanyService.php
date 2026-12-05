@@ -4,6 +4,7 @@
  * Service de gestion des entreprises
  * Gère la création, la mise à jour et la gestion des entreprises
  */
+
 namespace App\Domain\Merchant\Services;
 
 use App\Domain\Merchant\Models\Company;
@@ -97,9 +98,9 @@ class CompanyService
     /**
      * Suspend une entreprise
      */
-    public function suspendCompany(Company $company, string $reason = null): void
+    public function suspendCompany(Company $company, ?string $reason = null): void
     {
-        if (!$company->isActive()) {
+        if (! $company->isActive()) {
             throw ValidationException::withMessages([
                 'status' => ['Seules les entreprises actives peuvent être suspendues.'],
             ]);
@@ -116,7 +117,7 @@ class CompanyService
      */
     public function reactivateCompany(Company $company): void
     {
-        if (!$company->isSuspended()) {
+        if (! $company->isSuspended()) {
             throw ValidationException::withMessages([
                 'status' => ['Seules les entreprises suspendues peuvent être réactivées.'],
             ]);
@@ -150,7 +151,7 @@ class CompanyService
     {
         $company = $this->companyRepository->findById($companyId);
 
-        if (!$company) {
+        if (! $company) {
             throw new \InvalidArgumentException('Entreprise non trouvée.');
         }
 

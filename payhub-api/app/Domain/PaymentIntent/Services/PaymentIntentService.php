@@ -4,13 +4,13 @@
  * Service de gestion des intentions de paiement
  * Gère la création, la confirmation et l'annulation des intentions
  */
+
 namespace App\Domain\PaymentIntent\Services;
 
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Services\PaymentEngineService;
 use App\Domain\PaymentIntent\Models\PaymentIntent;
 use App\Domain\PaymentIntent\Repositories\PaymentIntentRepository;
-use App\Domain\Provider\Models\Provider;
 use App\Domain\Provider\Services\CompanyProviderService;
 use App\Shared\Enums\PaymentIntentStatus;
 use App\Shared\Enums\PaymentStatus;
@@ -41,14 +41,14 @@ class PaymentIntentService
 
             if ($providerId) {
                 $companyProvider = $this->companyProviderService->getCompanyProvider($company, $providerId);
-                if (!$companyProvider || !$companyProvider->isActive()) {
+                if (! $companyProvider || ! $companyProvider->isActive()) {
                     throw ValidationException::withMessages([
                         'provider_id' => ['Ce fournisseur n\'est pas disponible pour cette entreprise.'],
                     ]);
                 }
             } else {
                 $companyProvider = $this->companyProviderService->getPreferredProvider($company);
-                if (!$companyProvider) {
+                if (! $companyProvider) {
                     throw ValidationException::withMessages([
                         'provider' => ['Aucun fournisseur disponible pour cette entreprise.'],
                     ]);
@@ -116,12 +116,12 @@ class PaymentIntentService
     {
         $intent = $this->paymentIntentRepository->findByUuid($uuid);
 
-        if (!$intent) {
+        if (! $intent) {
             return null;
         }
 
         // Vérifier si l'intention a expiré
-        if ($intent->isExpired() && !$intent->status->isFinal()) {
+        if ($intent->isExpired() && ! $intent->status->isFinal()) {
             $intent->markAsExpired();
             $intent->refresh();
         }
@@ -136,7 +136,7 @@ class PaymentIntentService
     {
         $intent = $this->getIntent($uuid);
 
-        if (!$intent) {
+        if (! $intent) {
             return [
                 'valid' => false,
                 'error' => 'Intention de paiement introuvable.',
@@ -150,7 +150,7 @@ class PaymentIntentService
             ];
         }
 
-        if (!$intent->isValid()) {
+        if (! $intent->isValid()) {
             return [
                 'valid' => false,
                 'error' => 'Cette intention de paiement n\'est plus valide.',
@@ -171,7 +171,7 @@ class PaymentIntentService
     {
         $validation = $this->validateIntent($uuid, $clientSecret);
 
-        if (!$validation['valid']) {
+        if (! $validation['valid']) {
             return [
                 'success' => false,
                 'error' => $validation['error'],
@@ -183,7 +183,7 @@ class PaymentIntentService
 
         return DB::transaction(function () use ($intent, $paymentData) {
             // Vérifier que l'intention peut être confirmée
-            if (!$intent->canBeConfirmed()) {
+            if (! $intent->canBeConfirmed()) {
                 return [
                     'success' => false,
                     'error' => 'Cette intention ne peut pas être confirmée.',
@@ -249,11 +249,11 @@ class PaymentIntentService
     /**
      * Annule une intention de paiement
      */
-    public function cancelIntent(string $uuid, string $clientSecret, string $reason = null): array
+    public function cancelIntent(string $uuid, string $clientSecret, ?string $reason = null): array
     {
         $intent = $this->getIntent($uuid);
 
-        if (!$intent) {
+        if (! $intent) {
             return [
                 'success' => false,
                 'error' => 'Intention de paiement introuvable.',
@@ -267,7 +267,7 @@ class PaymentIntentService
             ];
         }
 
-        if (!$intent->canBeCancelled()) {
+        if (! $intent->canBeCancelled()) {
             return [
                 'success' => false,
                 'error' => 'Cette intention ne peut pas être annulée.',

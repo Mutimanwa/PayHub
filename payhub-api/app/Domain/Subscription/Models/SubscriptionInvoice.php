@@ -4,6 +4,7 @@
  * Modèle représentant une facture d'abonnement
  * Gère la facturation récurrente
  */
+
 namespace App\Domain\Subscription\Models;
 
 use App\Domain\Payment\Models\Payment;
@@ -45,6 +46,8 @@ class SubscriptionInvoice extends Model
 
     /**
      * Relation : La facture appartient à un abonnement
+     *
+     * @return BelongsTo<Subscription, $this>
      */
     public function subscription(): BelongsTo
     {
@@ -53,6 +56,8 @@ class SubscriptionInvoice extends Model
 
     /**
      * Relation : La facture est liée à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {

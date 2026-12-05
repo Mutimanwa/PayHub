@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la création d'un abonnement
  */
+
 namespace App\Application\Http\Requests\Subscription;
 
 use App\Shared\Enums\SubscriptionInterval;

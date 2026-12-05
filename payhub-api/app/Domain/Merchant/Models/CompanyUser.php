@@ -4,8 +4,10 @@
  * Modèle de liaison entre les entreprises et les utilisateurs
  * Permet d'assigner un rôle spécifique à un utilisateur dans une entreprise
  */
+
 namespace App\Domain\Merchant\Models;
 
+use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\User;
 use App\Shared\Enums\CompanyUserRole;
 use Illuminate\Database\Eloquent\Model;
@@ -32,11 +34,14 @@ class CompanyUser extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
+        'created_at' => 'datetime',
         'joined_at' => 'datetime',
     ];
 
     /**
      * Relation : La liaison appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -45,6 +50,8 @@ class CompanyUser extends Model
 
     /**
      * Relation : La liaison appartient à un utilisateur
+     *
+     * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
@@ -53,10 +60,12 @@ class CompanyUser extends Model
 
     /**
      * Relation : La liaison a un rôle
+     *
+     * @return BelongsTo<Role, $this>
      */
     public function role(): BelongsTo
     {
-        return $this->belongsTo(\App\Domain\Identity\Models\Role::class);
+        return $this->belongsTo(Role::class);
     }
 
     /**
@@ -65,6 +74,7 @@ class CompanyUser extends Model
     public function isCompanyAdmin(): bool
     {
         $role = CompanyUserRole::tryFrom($this->role->name ?? '');
+
         return $role?->isAdmin() ?? false;
     }
 
@@ -74,6 +84,7 @@ class CompanyUser extends Model
     public function hasPriority(int $minimumPriority): bool
     {
         $role = CompanyUserRole::tryFrom($this->role->name ?? '');
-        return $role?->priority() >= $minimumPriority ?? false;
+
+        return $role !== null && $role->priority() >= $minimumPriority;
     }
 }

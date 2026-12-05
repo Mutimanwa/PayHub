@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('api_keys', function (Blueprint $table) {
@@ -14,8 +15,8 @@ return new class extends Migration {
             $table->string('public_key', 255)->unique();
             $table->string('secret_hash', 255);
             $table->string('secret_last_four', 10)->nullable();
-            $table->enum('environment', ['sandbox', 'production'])->default('sandbox');
-            $table->enum('status', ['active', 'revoked'])->default('active');
+            $table->string('environment', 50)->default('sandbox');
+            $table->string('status', 50)->default('active');
             $table->timestamp('last_used_at')->nullable();
             $table->timestamp('last_rotated_at')->nullable();
             $table->unsignedBigInteger('rotated_from_id')->nullable();
@@ -37,7 +38,7 @@ return new class extends Migration {
             $table->decimal('ledger_balance', 18, 4)->default(0);
             $table->decimal('frozen_amount', 18, 4)->default(0);
             $table->timestamp('last_transaction_at')->nullable();
-            $table->enum('status', ['active', 'frozen'])->default('active');
+            $table->string('status', 50)->default('active');
             $table->timestamps();
             $table->unique(['company_id', 'currency']);
         });
@@ -46,7 +47,7 @@ return new class extends Migration {
             $table->id();
             $table->foreignId('wallet_id')->constrained('wallets');
             $table->unsignedBigInteger('payment_id')->nullable();
-            $table->enum('type', ['credit', 'debit', 'fee', 'refund', 'payout']);
+            $table->string('type', 50);
             $table->decimal('amount', 18, 4);
             $table->decimal('balance_before', 18, 4)->nullable();
             $table->decimal('balance_after', 18, 4)->nullable();

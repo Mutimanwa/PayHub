@@ -8,99 +8,36 @@ class DatabaseSeeder extends Seeder
 {
     /**
      * Seed the application's database.
+     *
+     * - Données de référence : toujours exécutées (idempotentes).
+     * - Données de démonstration : uniquement en local/testing ou si PAYHUB_SEED_DEMO=true.
      */
     public function run(): void
     {
+        // 1. Référentiels obligatoires (sûrs en production)
         $this->call([
-
-            /*
-            |--------------------------------------------------------------------------
-            | Identity & Security
-            |--------------------------------------------------------------------------
-            */
-
-            // Rôles et permissions
             RolePermissionSeeder::class,
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Merchant Core
-            |--------------------------------------------------------------------------
-            */
-
-            // Entreprises
-            CompanySeeder::class,
-
-            // Utilisateurs liés aux entreprises
-            UserSeeder::class,
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Payment Providers
-            |--------------------------------------------------------------------------
-            */
-
-            // Fournisseurs externes
+            SuperAdminSeeder::class,
             ProviderSeeder::class,
-
-            // Moyens de paiement disponibles
             PaymentMethodSeeder::class,
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Customer Management
-            |--------------------------------------------------------------------------
-            */
-
-            CustomerSeeder::class,
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Payment Engine
-            |--------------------------------------------------------------------------
-            */
-
-            PaymentSeeder::class,
-
-            RefundSeeder::class,
-
-            PayoutSeeder::class,
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Subscription System
-            |--------------------------------------------------------------------------
-            */
-
-            SubscriptionSeeder::class,
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Communication Layer
-            |--------------------------------------------------------------------------
-            */
-
-            WebhookSeeder::class,
-
-            NotificationSeeder::class,
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Security & Monitoring
-            |--------------------------------------------------------------------------
-            */
-
-            FraudSeeder::class,
-
-            AuditSeeder::class,
-
         ]);
+
+        // 2. Jeu de démonstration (jamais par défaut en production)
+        if (app()->environment(['local', 'testing']) || (bool) config('payhub.seeders.seed_demo', false)) {
+            $this->call([
+                CompanySeeder::class,
+                UserSeeder::class,
+                DemoCompanyProviderSeeder::class,
+                CustomerSeeder::class,
+                PaymentSeeder::class,
+                RefundSeeder::class,
+                PayoutSeeder::class,
+                SubscriptionSeeder::class,
+                WebhookSeeder::class,
+                NotificationSeeder::class,
+                FraudSeeder::class,
+                AuditSeeder::class,
+            ]);
+        }
     }
 }

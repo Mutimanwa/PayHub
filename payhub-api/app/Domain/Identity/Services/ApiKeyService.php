@@ -4,6 +4,7 @@
  * Service de gestion des clés API
  * Gère la création, la rotation et la révocation des clés API
  */
+
 namespace App\Domain\Identity\Services;
 
 use App\Domain\Identity\Models\ApiKey;
@@ -19,8 +20,11 @@ class ApiKeyService
      * Préfixes des clés API
      */
     private const PREFIX_PUBLIC_TEST = 'pk_test_';
+
     private const PREFIX_PUBLIC_LIVE = 'pk_live_';
+
     private const PREFIX_SECRET_TEST = 'sk_test_';
+
     private const PREFIX_SECRET_LIVE = 'sk_live_';
 
     public function __construct(
@@ -73,7 +77,8 @@ class ApiKeyService
     private function generatePublicKey(bool $isProduction): string
     {
         $prefix = $isProduction ? self::PREFIX_PUBLIC_LIVE : self::PREFIX_PUBLIC_TEST;
-        return $prefix . Str::random(32);
+
+        return $prefix.Str::random(32);
     }
 
     /**
@@ -82,7 +87,8 @@ class ApiKeyService
     private function generateSecretKey(bool $isProduction): string
     {
         $prefix = $isProduction ? self::PREFIX_SECRET_LIVE : self::PREFIX_SECRET_TEST;
-        return $prefix . Str::random(48);
+
+        return $prefix.Str::random(48);
     }
 
     /**
@@ -91,7 +97,7 @@ class ApiKeyService
     public function rotateApiKey(ApiKey $apiKey): array
     {
         // Vérifier que la clé est active
-        if (!$apiKey->isActive()) {
+        if (! $apiKey->isActive()) {
             throw new \InvalidArgumentException('La clé API doit être active pour effectuer une rotation.');
         }
 
@@ -120,22 +126,22 @@ class ApiKeyService
     {
         $apiKey = $this->apiKeyRepository->findByPublicKey($publicKey);
 
-        if (!$apiKey) {
+        if (! $apiKey) {
             return null;
         }
 
         // Vérifier le statut
-        if (!$apiKey->isActive()) {
+        if (! $apiKey->isActive()) {
             return null;
         }
 
         // Vérifier la clé secrète
-        if (!\Hash::check($secretKey, $apiKey->secret_hash)) {
+        if (! \Hash::check($secretKey, $apiKey->secret_hash)) {
             return null;
         }
 
         // Vérifier l'IP
-        if ($ip && !$apiKey->isIpAllowed($ip)) {
+        if ($ip && ! $apiKey->isIpAllowed($ip)) {
             return null;
         }
 

@@ -4,6 +4,7 @@
  * Calculateur de frais
  * Détermine la règle applicable et calcule les frais
  */
+
 namespace App\Domain\Fee\Calculators;
 
 use App\Domain\Fee\Models\FeeRule;
@@ -25,7 +26,7 @@ class FeeCalculator
         float $amount,
         Company $company,
         ?Provider $provider = null,
-        string $type = FeeType::TRANSACTION
+        string $type = FeeType::TRANSACTION->value
     ): array {
         // Chercher une règle spécifique (company + provider)
         if ($provider) {

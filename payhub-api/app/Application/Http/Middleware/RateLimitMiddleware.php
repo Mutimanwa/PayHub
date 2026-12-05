@@ -4,12 +4,13 @@
  * Middleware de limitation de débit
  * Applique des limites de requêtes par entreprise
  */
+
 namespace App\Application\Http\Middleware;
 
 use Closure;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Cache\RateLimiter;
 use Illuminate\Support\Facades\Log;
 
 class RateLimitMiddleware
@@ -28,7 +29,7 @@ class RateLimitMiddleware
         $key = $this->resolveRequestSignature($request, $companyId);
 
         // Si aucune entreprise n'est identifiée, utiliser l'IP
-        if (!$companyId) {
+        if (! $companyId) {
             $key = $request->ip();
             $maxAttempts = 60; // Limite plus stricte pour les non authentifiés
         }
@@ -48,7 +49,7 @@ class RateLimitMiddleware
 
             return response()->json([
                 'success' => false,
-                'message' => 'Trop de requêtes. Veuillez réessayer dans ' . $retryAfter . ' secondes.',
+                'message' => 'Trop de requêtes. Veuillez réessayer dans '.$retryAfter.' secondes.',
                 'retry_after' => $retryAfter,
             ], Response::HTTP_TOO_MANY_REQUESTS);
         }
@@ -96,9 +97,9 @@ class RateLimitMiddleware
     private function resolveRequestSignature(Request $request, ?int $companyId): string
     {
         if ($companyId) {
-            return 'rate_limit:company_' . $companyId . ':' . $request->ip();
+            return 'rate_limit:company_'.$companyId.':'.$request->ip();
         }
 
-        return 'rate_limit:ip_' . $request->ip();
+        return 'rate_limit:ip_'.$request->ip();
     }
 }

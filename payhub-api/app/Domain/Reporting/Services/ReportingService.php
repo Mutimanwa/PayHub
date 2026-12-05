@@ -4,12 +4,14 @@
  * Service de gestion des rapports
  * Génère et met en cache les rapports
  */
+
 namespace App\Domain\Reporting\Services;
 
+use App\Domain\Fraud\Models\FraudAlert;
 use App\Domain\Merchant\Models\Company;
+use App\Domain\Reporting\Models\DailySummary;
 use App\Domain\Reporting\Repositories\ReportingRepository;
 use App\Shared\Enums\ReportType;
-use Carbon\Carbon;
 
 class ReportingService
 {
@@ -65,7 +67,7 @@ class ReportingService
      */
     private function generateReportData(Company $company, string $type, string $start, string $end): array
     {
-        return match($type) {
+        return match ($type) {
             ReportType::PAYMENTS_SUMMARY->value => $this->reportingRepository->getPaymentSummary($company->id, $start, $end),
             ReportType::REVENUE->value => $this->reportingRepository->getRevenueReport($company->id, $start, $end),
             ReportType::PROVIDER_ANALYTICS->value => $this->reportingRepository->getProviderAnalytics($company->id, $start, $end),
@@ -106,7 +108,7 @@ class ReportingService
         );
 
         // Statistiques de fraude
-        $fraudStats = \App\Domain\Fraud\Models\FraudAlert::whereHas('payment', function ($query) use ($company) {
+        $fraudStats = FraudAlert::whereHas('payment', function ($query) use ($company) {
             $query->where('company_id', $company->id);
         })->get();
 
@@ -155,7 +157,7 @@ class ReportingService
                 ->where('date', $date)
                 ->exists();
 
-            if (!$existing) {
+            if (! $existing) {
                 $this->reportingRepository->generateDailySummary($company->id, $date);
                 $generated++;
             }
@@ -178,7 +180,7 @@ class ReportingService
         $data = $this->generateReport($company, $type, $start, $end, false);
 
         // Exporter selon le format
-        return match($format) {
+        return match ($format) {
             'csv' => $this->exportToCsv($data),
             'json' => $this->exportToJson($data),
             default => throw new \InvalidArgumentException('Format non supporté.'),
@@ -217,7 +219,7 @@ class ReportingService
         $result = [];
 
         foreach ($data as $key => $value) {
-            $newKey = $prefix ? $prefix . '.' . $key : $key;
+            $newKey = $prefix ? $prefix.'.'.$key : $key;
 
             if (is_array($value)) {
                 $result = array_merge($result, $this->flattenArray($value, $newKey));

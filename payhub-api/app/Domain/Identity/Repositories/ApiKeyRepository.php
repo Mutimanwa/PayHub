@@ -4,10 +4,10 @@
  * Repository pour les clés API
  * Gère l'accès aux données des clés API
  */
+
 namespace App\Domain\Identity\Repositories;
 
 use App\Domain\Identity\Models\ApiKey;
-use App\Shared\Enums\ApiKeyStatus;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -62,7 +62,7 @@ class ApiKeyRepository
     {
         $apiKey->fill($data);
         $apiKey->save();
-        
+
         return $apiKey;
     }
 

@@ -30,12 +30,12 @@ class RefundSeeder extends Seeder
             Refund::create([
                 'uuid' => (string) Str::uuid(),
                 'payment_id' => $payment->id,
-                'reference' => 'ref_' . Str::upper(Str::random(8)) . '_' . time(),
+                'reference' => 'ref_'.Str::upper(Str::random(8)).'_'.time(),
                 'amount' => round($refundAmount, 2),
-                'reason' => 'Remboursement test #' . rand(1, 100),
+                'reason' => 'Remboursement test #'.rand(1, 100),
                 'status' => $statuses[array_rand($statuses)],
-                'provider_refund_id' => 'refund_' . Str::random(16),
-                'created_at' => $payment->created_at->addDays(rand(1, 10)),
+                'provider_refund_id' => 'refund_'.Str::random(16),
+                'created_at' => ($payment->created_at ?? now())->copy()->addHours(rand(1, 48)),
             ]);
         }
 

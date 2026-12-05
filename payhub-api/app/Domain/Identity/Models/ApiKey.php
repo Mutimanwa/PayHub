@@ -4,18 +4,21 @@
  * Modèle représentant une clé API
  * Une clé API permet à une entreprise d'authentifier ses requêtes
  */
+
 namespace App\Domain\Identity\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\ApiKeyEnvironment;
 use App\Shared\Enums\ApiKeyStatus;
+use Database\Factories\ApiKeyFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ApiKey extends Model
 {
-    use SoftDeletes;
+    use HasFactory, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -58,6 +61,8 @@ class ApiKey extends Model
 
     /**
      * Relation : Une clé API appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -66,6 +71,8 @@ class ApiKey extends Model
 
     /**
      * Relation : Une clé API peut avoir été créée à partir d'une autre (rotation)
+     *
+     * @return BelongsTo<ApiKey, $this>
      */
     public function rotatedFrom(): BelongsTo
     {
@@ -78,16 +85,16 @@ class ApiKey extends Model
     public function isActive(): bool
     {
         $status = ApiKeyStatus::tryFrom($this->status);
-        
-        if (!$status || !$status->isActive()) {
+
+        if (! $status || ! $status->isActive()) {
             return false;
         }
-        
+
         // Vérifier si la clé a expiré
         if ($this->expires_at && $this->expires_at->isPast()) {
             return false;
         }
-        
+
         return true;
     }
 
@@ -99,16 +106,39 @@ class ApiKey extends Model
         if (empty($this->ip_whitelist)) {
             return true;
         }
-        
+
         return in_array($ip, $this->ip_whitelist);
     }
 
     /**
-     * Met à jour la date de dernière utilisation
+     * Vérifie si la clé API possède un scope/permission donné
+     */
+    public function hasPermission(string $permissionName): bool
+    {
+        $permissions = $this->permissions ?? ['*'];
+
+        return in_array('*', $permissions, true) || in_array($permissionName, $permissions, true);
+    }
+
+    public function hasAnyPermission(array $permissionNames): bool
+    {
+        foreach ($permissionNames as $permissionName) {
+            if ($this->hasPermission($permissionName)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Met à jour la date de dernière utilisation (au maximum une écriture par minute)
      */
     public function markAsUsed(): void
     {
-        $this->update(['last_used_at' => now()]);
+        if (! $this->last_used_at || $this->last_used_at->diffInSeconds(now()) >= 60) {
+            $this->forceFill(['last_used_at' => now()])->save();
+        }
     }
 
     /**
@@ -122,13 +152,13 @@ class ApiKey extends Model
         $newKey->last_rotated_at = now();
         $newKey->rotated_from_id = $this->id;
         $newKey->status = ApiKeyStatus::ACTIVE->value;
-        
+
         // Désactiver l'ancienne clé
         $this->status = ApiKeyStatus::REVOKED->value;
         $this->save();
-        
+
         $newKey->save();
-        
+
         return $newKey;
     }
 
@@ -180,7 +210,15 @@ class ApiKey extends Model
     {
         return $query->where(function ($q) {
             $q->whereNull('expires_at')
-              ->orWhere('expires_at', '>', now());
+                ->orWhere('expires_at', '>', now());
         });
+    }
+
+    /**
+     * Résout la factory associée (modèles hors App\Models).
+     */
+    protected static function newFactory(): ApiKeyFactory
+    {
+        return ApiKeyFactory::new();
     }
 }

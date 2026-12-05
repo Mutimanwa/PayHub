@@ -4,6 +4,7 @@
  * Modèle représentant une règle de frais
  * Définit les frais appliqués pour les transactions
  */
+
 namespace App\Domain\Fee\Models;
 
 use App\Domain\Merchant\Models\Company;
@@ -40,6 +41,8 @@ class FeeRule extends Model
 
     /**
      * Relation : La règle appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -48,6 +51,8 @@ class FeeRule extends Model
 
     /**
      * Relation : La règle appartient à un fournisseur
+     *
+     * @return BelongsTo<Provider, $this>
      */
     public function provider(): BelongsTo
     {
@@ -69,7 +74,7 @@ class FeeRule extends Model
     {
         // Appliquer le pourcentage
         $percentageFee = $amount * ($this->percentage / 100);
-        
+
         // Ajouter le montant fixe
         $totalFee = $percentageFee + $this->fixed_amount;
 
@@ -90,7 +95,7 @@ class FeeRule extends Model
             'percentage_rate' => $this->percentage,
             'fixed_amount' => $this->fixed_amount,
             'percentage_fee' => round($percentageFee, 2),
-            'fixed_fee' => round($this->fixed_amount, 2),
+            'fixed_fee' => round((float) $this->fixed_amount, 2),
             'total' => $totalFee,
             'net_amount' => round($amount - $totalFee, 2),
         ];

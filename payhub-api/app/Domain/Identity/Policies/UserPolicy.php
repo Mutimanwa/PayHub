@@ -5,7 +5,6 @@ namespace App\Domain\Identity\Policies;
 use App\Domain\Identity\Models\User;
 use App\Shared\Enums\PermissionEnum;
 use Illuminate\Auth\Access\HandlesAuthorization;
-use Illuminate\Auth\Access\Response;
 
 class UserPolicy
 {

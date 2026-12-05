@@ -4,14 +4,15 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('providers', function (Blueprint $table) {
             $table->id();
             $table->string('name', 100);
             $table->string('slug', 100)->unique();
-            $table->enum('type', ['mobile_money', 'card', 'bank']);
+            $table->string('type', 50);
             $table->boolean('supports_refund')->default(false);
             $table->boolean('supports_webhook')->default(true);
             $table->boolean('supports_recurring')->default(false);
@@ -20,7 +21,7 @@ return new class extends Migration {
             $table->string('docs_url')->nullable();
             $table->string('support_email', 150)->nullable();
             $table->integer('priority')->default(0);
-            $table->enum('status', ['active', 'inactive'])->default('active');
+            $table->string('status', 50)->default('active');
             $table->timestamps();
             $table->softDeletes();
             $table->index('slug');
@@ -41,13 +42,13 @@ return new class extends Migration {
             $table->foreignId('company_id')->constrained()->cascadeOnDelete();
             $table->foreignId('provider_id')->constrained()->cascadeOnDelete();
             $table->json('credentials')->nullable();
-            $table->enum('mode', ['sandbox', 'production'])->default('sandbox');
-            $table->enum('status', ['active', 'inactive'])->default('active');
+            $table->string('mode', 50)->default('sandbox');
+            $table->string('status', 50)->default('active');
             $table->integer('priority')->default(0);
             $table->boolean('is_default')->default(false);
             $table->integer('fallback_priority')->nullable();
             $table->timestamp('last_health_check')->nullable();
-            $table->enum('health_status', ['healthy', 'degraded', 'unhealthy'])->default('healthy');
+            $table->string('health_status', 50)->default('healthy');
             $table->timestamps();
             $table->softDeletes();
             $table->unique(['company_id', 'provider_id']);
@@ -58,10 +59,10 @@ return new class extends Migration {
             $table->id();
             $table->foreignId('company_provider_id')->constrained('company_providers')->cascadeOnDelete();
             $table->string('client_id')->nullable();
-            $table->string('client_secret')->nullable();
-            $table->string('api_key')->nullable();
-            $table->string('api_secret')->nullable();
-            $table->string('webhook_secret')->nullable();
+            $table->text('client_secret')->nullable();
+            $table->text('api_key')->nullable();
+            $table->text('api_secret')->nullable();
+            $table->text('webhook_secret')->nullable();
             $table->string('merchant_id')->nullable();
             $table->json('additional_config')->nullable();
             $table->timestamps();

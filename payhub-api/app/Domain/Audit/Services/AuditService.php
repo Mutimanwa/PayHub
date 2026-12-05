@@ -4,6 +4,7 @@
  * Service de journalisation d'audit
  * Gère la création et la consultation des logs d'audit
  */
+
 namespace App\Domain\Audit\Services;
 
 use App\Domain\Audit\Models\AuditLog;
@@ -25,12 +26,12 @@ class AuditService
     public function log(
         string $action,
         string $resourceType,
-        int $resourceId = null,
-        int $companyId = null,
-        int $userId = null,
-        array $payload = null,
-        string $ipAddress = null,
-        string $userAgent = null
+        ?int $resourceId = null,
+        ?int $companyId = null,
+        ?int $userId = null,
+        ?array $payload = null,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
     ): AuditLog {
         $data = [
             'action' => $action,
@@ -52,11 +53,11 @@ class AuditService
     public function logWithRequest(
         string $action,
         string $resourceType,
-        int $resourceId = null,
-        int $companyId = null,
-        int $userId = null,
-        array $payload = null,
-        Request $request = null
+        ?int $resourceId = null,
+        ?int $companyId = null,
+        ?int $userId = null,
+        ?array $payload = null,
+        ?Request $request = null
     ): AuditLog {
         $request = $request ?? request();
 
@@ -79,8 +80,8 @@ class AuditService
         User $user,
         string $action,
         string $resourceType,
-        int $resourceId = null,
-        array $payload = null
+        ?int $resourceId = null,
+        ?array $payload = null
     ): AuditLog {
         return $this->logWithRequest(
             $action,
@@ -95,7 +96,7 @@ class AuditService
     /**
      * Log une connexion réussie
      */
-    public function logLogin(User $user, Request $request = null): AuditLog
+    public function logLogin(User $user, ?Request $request = null): AuditLog
     {
         return $this->logWithRequest(
             AuditAction::LOGIN->value,
@@ -111,7 +112,7 @@ class AuditService
     /**
      * Log une tentative de connexion échouée
      */
-    public function logLoginFailed(string $email, Request $request = null): AuditLog
+    public function logLoginFailed(string $email, ?Request $request = null): AuditLog
     {
         return $this->logWithRequest(
             AuditAction::LOGIN_FAILED->value,
@@ -127,7 +128,7 @@ class AuditService
     /**
      * Log une déconnexion
      */
-    public function logLogout(User $user, Request $request = null): AuditLog
+    public function logLogout(User $user, ?Request $request = null): AuditLog
     {
         return $this->logWithRequest(
             AuditAction::LOGOUT->value,
@@ -146,8 +147,8 @@ class AuditService
     public function logPaymentCreated(
         int $paymentId,
         int $companyId,
-        int $userId = null,
-        array $data = null
+        ?int $userId = null,
+        ?array $data = null
     ): AuditLog {
         return $this->log(
             AuditAction::PAYMENT_CREATED->value,
@@ -165,8 +166,8 @@ class AuditService
     public function logPaymentConfirmed(
         int $paymentId,
         int $companyId,
-        int $userId = null,
-        array $data = null
+        ?int $userId = null,
+        ?array $data = null
     ): AuditLog {
         return $this->log(
             AuditAction::PAYMENT_CONFIRMED->value,
@@ -184,8 +185,8 @@ class AuditService
     public function logPaymentFailed(
         int $paymentId,
         int $companyId,
-        int $userId = null,
-        string $error = null
+        ?int $userId = null,
+        ?string $error = null
     ): AuditLog {
         return $this->log(
             AuditAction::PAYMENT_FAILED->value,
@@ -270,7 +271,7 @@ class AuditService
     /**
      * Recherche des logs
      */
-    public function searchLogs(string $search, int $companyId = null, int $perPage = 15)
+    public function searchLogs(string $search, ?int $companyId = null, int $perPage = 15)
     {
         return $this->auditRepository->search($search, $companyId, $perPage);
     }
@@ -278,7 +279,7 @@ class AuditService
     /**
      * Récupère les statistiques d'audit
      */
-    public function getStats(int $companyId = null): array
+    public function getStats(?int $companyId = null): array
     {
         return $this->auditRepository->getStats($companyId);
     }

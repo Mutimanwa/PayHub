@@ -4,12 +4,19 @@
  * Modèle pour les résumés journaliers
  * Agrège les données quotidiennes pour des performances optimales
  */
+
 namespace App\Domain\Reporting\Models;
 
 use App\Domain\Merchant\Models\Company;
+use App\Shared\Support\DateRange;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property-read Carbon|null $date
+ */
 class DailySummary extends Model
 {
     /**
@@ -30,7 +37,6 @@ class DailySummary extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'date' => 'date',
         'total_payments' => 'integer',
         'total_amount' => 'decimal:2',
         'total_fees' => 'decimal:2',
@@ -41,10 +47,20 @@ class DailySummary extends Model
 
     /**
      * Relation : Le résumé appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+
+    protected function date(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value) => $value === null ? null : Carbon::parse($value)->startOfDay(),
+            set: fn ($value) => $value === null ? null : Carbon::parse($value)->toDateString(),
+        );
     }
 
     /**
@@ -52,7 +68,7 @@ class DailySummary extends Model
      */
     public function scopeBetweenDates($query, string $start, string $end)
     {
-        return $query->whereBetween('date', [$start, $end]);
+        return $query->whereBetween('date', DateRange::dates($start, $end));
     }
 
     /**
@@ -68,7 +84,7 @@ class DailySummary extends Model
      */
     public function getCumulativeTotalAttribute(): float
     {
-        return $this->total_amount - $this->refund_amount;
+        return (float) $this->total_amount - (float) $this->refund_amount;
     }
 
     /**
@@ -76,6 +92,6 @@ class DailySummary extends Model
      */
     public function getSuccessRateFormattedAttribute(): string
     {
-        return $this->success_rate . '%';
+        return $this->success_rate.'%';
     }
 }

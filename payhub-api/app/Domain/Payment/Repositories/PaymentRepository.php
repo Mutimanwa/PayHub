@@ -3,6 +3,7 @@
 /**
  * Repository pour les paiements
  */
+
 namespace App\Domain\Payment\Repositories;
 
 use App\Domain\Payment\Models\Payment;

@@ -4,6 +4,7 @@
  * Modèle représentant une application développeur
  * Permet aux développeurs de gérer leurs applications intégrées
  */
+
 namespace App\Domain\Developer\Models;
 
 use App\Domain\Merchant\Models\Company;
@@ -40,6 +41,8 @@ class DeveloperApp extends Model
 
     /**
      * Relation : L'application appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {

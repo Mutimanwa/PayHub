@@ -4,6 +4,7 @@
  * Modèle représentant un retrait (payout)
  * Gère les retraits d'argent vers les comptes des entreprises
  */
+
 namespace App\Domain\Payout\Models;
 
 use App\Domain\Merchant\Models\Company;
@@ -51,6 +52,8 @@ class Payout extends Model
 
     /**
      * Relation : Le retrait appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -59,6 +62,8 @@ class Payout extends Model
 
     /**
      * Relation : Le retrait a plusieurs transactions de wallet
+     *
+     * @return HasMany<WalletTransaction, $this>
      */
     public function walletTransactions(): HasMany
     {
@@ -116,7 +121,7 @@ class Payout extends Model
     /**
      * Marque le retrait comme terminé
      */
-    public function markAsCompleted(string $providerPayoutId = null): void
+    public function markAsCompleted(?string $providerPayoutId = null): void
     {
         $this->update([
             'status' => PayoutStatus::COMPLETED->value,
@@ -141,7 +146,7 @@ class Payout extends Model
      */
     public function cancel(): void
     {
-        if (!$this->canBeCancelled()) {
+        if (! $this->canBeCancelled()) {
             throw new \InvalidArgumentException('Ce retrait ne peut pas être annulé.');
         }
 

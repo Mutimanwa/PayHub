@@ -3,11 +3,16 @@
 /**
  * Resource pour les retraits
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Payout\Models\Payout;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin Payout
+ */
 class PayoutResource extends JsonResource
 {
     public function toArray(Request $request): array

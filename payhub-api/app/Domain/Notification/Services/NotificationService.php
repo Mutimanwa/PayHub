@@ -4,8 +4,10 @@
  * Service de gestion des notifications
  * Gère l'envoi des notifications via différents canaux
  */
+
 namespace App\Domain\Notification\Services;
 
+use App\Domain\Identity\Models\User;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Notification\Models\Notification;
 use App\Domain\Notification\Models\NotificationTemplate;
@@ -30,8 +32,8 @@ class NotificationService
         string $channel,
         string $recipient,
         array $data = [],
-        int $userId = null,
-        int $paymentId = null
+        ?int $userId = null,
+        ?int $paymentId = null
     ): Notification {
         // Récupérer le template
         $template = $this->getTemplate($company->id, $type, $channel);
@@ -74,15 +76,15 @@ class NotificationService
         string $type,
         string $channel,
         array $data = [],
-        int $paymentId = null
+        ?int $paymentId = null
     ): Notification {
-        $user = \App\Domain\Identity\Models\User::find($userId);
+        $user = User::find($userId);
 
-        if (!$user) {
+        if (! $user) {
             throw new \InvalidArgumentException('Utilisateur non trouvé.');
         }
 
-        $recipient = match($channel) {
+        $recipient = match ($channel) {
             NotificationChannel::EMAIL->value => $user->email,
             NotificationChannel::SMS->value => $user->phone,
             default => $user->email,
@@ -112,15 +114,12 @@ class NotificationService
      */
     private function dispatchNotification(Notification $notification): void
     {
-        if ($notification->channel === NotificationChannel::EMAIL->value) {
-            $this->sendEmail($notification);
-        } elseif ($notification->channel === NotificationChannel::SMS->value) {
-            $this->sendSms($notification);
-        } elseif ($notification->channel === NotificationChannel::WEBHOOK->value) {
-            $this->sendWebhook($notification);
-        } elseif ($notification->channel === NotificationChannel::PUSH->value) {
-            $this->sendPush($notification);
-        }
+        match ($notification->channel) {
+            NotificationChannel::EMAIL => $this->sendEmail($notification),
+            NotificationChannel::SMS => $this->sendSms($notification),
+            NotificationChannel::WEBHOOK => $this->sendWebhook($notification),
+            NotificationChannel::PUSH => $this->sendPush($notification),
+        };
     }
 
     /**
@@ -244,7 +243,7 @@ class NotificationService
      */
     private function getMaxAttempts(string $channel): int
     {
-        return match($channel) {
+        return match ($channel) {
             NotificationChannel::EMAIL->value => 3,
             NotificationChannel::SMS->value => 3,
             NotificationChannel::WEBHOOK->value => 5,
@@ -258,7 +257,7 @@ class NotificationService
      */
     private function getDefaultSubject(string $type): string
     {
-        return match($type) {
+        return match ($type) {
             'payment.created' => 'Nouveau paiement créé',
             'payment.succeeded' => 'Paiement réussi',
             'payment.failed' => 'Échec de paiement',
@@ -281,33 +280,39 @@ class NotificationService
     private function getDefaultMessage(string $type, array $variables): string
     {
         $companyName = $variables['company_name'] ?? 'Votre entreprise';
+        $amount = $variables['amount'] ?? 0;
+        $currency = $variables['currency'] ?? 'EUR';
+        $reference = $variables['reference'] ?? 'N/A';
+        $customerName = $variables['customer_name'] ?? 'N/A';
+        $error = $variables['error'] ?? 'Erreur inconnue';
+        $balance = $variables['balance'] ?? 0;
 
-        return match($type) {
-            'payment.created' => "Un nouveau paiement a été créé pour {$companyName}.\n\n" .
-                "Montant: {$variables['amount'] ?? 0} {$variables['currency'] ?? 'EUR'}\n" .
-                "Référence: {$variables['reference'] ?? 'N/A'}\n" .
-                "Client: {$variables['customer_name'] ?? 'N/A'}",
-                
-            'payment.succeeded' => "Le paiement a été confirmé avec succès pour {$companyName}.\n\n" .
-                "Montant: {$variables['amount'] ?? 0} {$variables['currency'] ?? 'EUR'}\n" .
-                "Référence: {$variables['reference'] ?? 'N/A'}",
-                
-            'payment.failed' => "Le paiement a échoué pour {$companyName}.\n\n" .
-                "Référence: {$variables['reference'] ?? 'N/A'}\n" .
-                "Erreur: {$variables['error'] ?? 'Erreur inconnue'}",
-                
-            'payment.refunded' => "Le paiement a été remboursé pour {$companyName}.\n\n" .
-                "Montant: {$variables['amount'] ?? 0} {$variables['currency'] ?? 'EUR'}\n" .
-                "Référence: {$variables['reference'] ?? 'N/A'}",
-                
-            'wallet.credited' => "Votre portefeuille a été crédité pour {$companyName}.\n\n" .
-                "Montant: {$variables['amount'] ?? 0} {$variables['currency'] ?? 'EUR'}\n" .
-                "Nouveau solde: {$variables['balance'] ?? 0} {$variables['currency'] ?? 'EUR'}",
-                
-            'wallet.debited' => "Votre portefeuille a été débité pour {$companyName}.\n\n" .
-                "Montant: {$variables['amount'] ?? 0} {$variables['currency'] ?? 'EUR'}\n" .
-                "Nouveau solde: {$variables['balance'] ?? 0} {$variables['currency'] ?? 'EUR'}",
-                
+        return match ($type) {
+            'payment.created' => "Un nouveau paiement a été créé pour {$companyName}.\n\n".
+                "Montant: {$amount} {$currency}\n".
+                "Référence: {$reference}\n".
+                "Client: {$customerName}",
+
+            'payment.succeeded' => "Le paiement a été confirmé avec succès pour {$companyName}.\n\n".
+                "Montant: {$amount} {$currency}\n".
+                "Référence: {$reference}",
+
+            'payment.failed' => "Le paiement a échoué pour {$companyName}.\n\n".
+                "Référence: {$reference}\n".
+                "Erreur: {$error}",
+
+            'payment.refunded' => "Le paiement a été remboursé pour {$companyName}.\n\n".
+                "Montant: {$amount} {$currency}\n".
+                "Référence: {$reference}",
+
+            'wallet.credited' => "Votre portefeuille a été crédité pour {$companyName}.\n\n".
+                "Montant: {$amount} {$currency}\n".
+                "Nouveau solde: {$balance} {$currency}",
+
+            'wallet.debited' => "Votre portefeuille a été débité pour {$companyName}.\n\n".
+                "Montant: {$amount} {$currency}\n".
+                "Nouveau solde: {$balance} {$currency}",
+
             default => "Notification de la plateforme PayHub pour {$companyName}.",
         };
     }
