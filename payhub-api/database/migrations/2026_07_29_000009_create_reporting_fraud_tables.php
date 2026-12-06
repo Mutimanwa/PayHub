@@ -24,14 +24,15 @@ return new class extends Migration
             $table->id();
             $table->foreignId('company_id')->constrained()->cascadeOnDelete();
             $table->date('date');
+            $table->string('currency', 3)->default('EUR');
             $table->integer('total_payments')->default(0);
-            $table->decimal('total_amount', 18, 2)->default(0);
-            $table->decimal('total_fees', 18, 2)->default(0);
+            $table->bigInteger('total_amount')->default(0);
+            $table->bigInteger('total_fees')->default(0);
             $table->integer('total_refunds')->default(0);
-            $table->decimal('refund_amount', 18, 2)->default(0);
+            $table->bigInteger('refund_amount')->default(0);
             $table->decimal('success_rate', 5, 2)->default(0);
             $table->timestamps();
-            $table->unique(['company_id', 'date'], 'uk_daily_summary');
+            $table->unique(['company_id', 'date', 'currency'], 'uk_daily_summary');
         });
 
         Schema::create('fraud_rules', function (Blueprint $table) {

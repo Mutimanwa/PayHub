@@ -7,6 +7,7 @@
 namespace App\Application\Http\Resources;
 
 use App\Domain\PaymentIntent\Models\PaymentIntent;
+use App\Shared\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -20,8 +21,9 @@ class PaymentIntentResource extends JsonResource
         return [
             'id' => $this->id,
             'uuid' => $this->uuid,
-            'amount' => (float) $this->amount,
+            'amount' => (int) $this->amount,
             'currency' => $this->currency,
+            'amount_formatted' => Money::ofMinor((int) $this->amount, (string) $this->currency)->format(),
             'status' => $this->status,
             'status_label' => $this->status_label,
             'is_valid' => $this->isValid(),

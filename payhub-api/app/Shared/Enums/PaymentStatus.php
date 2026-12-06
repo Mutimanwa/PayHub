@@ -58,7 +58,7 @@ enum PaymentStatus: string
      */
     public function canBeRefunded(): bool
     {
-        return $this === self::SUCCESS;
+        return in_array($this, [self::SUCCESS, self::REFUNDED], true);
     }
 
     /**
@@ -91,15 +91,15 @@ enum PaymentStatus: string
     public function allowedTransitions(): array
     {
         return match ($this) {
-            self::CREATED => [self::VALIDATING, self::PENDING, self::CANCELLED, self::EXPIRED],
-            self::VALIDATING => [self::PENDING, self::FAILED, self::CANCELLED],
+            self::CREATED => [self::VALIDATING, self::PENDING, self::SUCCESS, self::FAILED, self::CANCELLED, self::EXPIRED],
+            self::VALIDATING => [self::PENDING, self::SUCCESS, self::FAILED, self::CANCELLED],
             self::PENDING => [self::PROCESSING, self::SUCCESS, self::FAILED, self::CANCELLED, self::EXPIRED],
             self::PROCESSING => [self::SUCCESS, self::FAILED],
             self::SUCCESS => [self::REFUND_PENDING],
             self::REFUND_PENDING => [self::REFUNDED, self::SUCCESS],
             self::FAILED => [],
             self::CANCELLED => [],
-            self::REFUNDED => [],
+            self::REFUNDED => [self::REFUND_PENDING],
             self::EXPIRED => [],
         };
     }

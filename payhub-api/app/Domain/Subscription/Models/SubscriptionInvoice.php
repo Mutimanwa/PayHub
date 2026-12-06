@@ -38,7 +38,7 @@ class SubscriptionInvoice extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
         'status' => InvoiceStatus::class,
         'period_start' => 'datetime',
         'period_end' => 'datetime',

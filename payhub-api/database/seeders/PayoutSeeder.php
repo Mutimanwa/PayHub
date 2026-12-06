@@ -29,7 +29,7 @@ class PayoutSeeder extends Seeder
 
         for ($i = 1; $i <= 20; $i++) {
             $method = $methods[array_rand($methods)];
-            $amount = rand(50, 1000) + (rand(0, 99) / 100);
+            $amount = random_int(5_000, 100_000);
             $status = $statuses[array_rand($statuses)];
 
             $destination = $method === 'bank' ? [

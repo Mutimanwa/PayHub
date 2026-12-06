@@ -1,7 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 /**
- * Contrôleur de gestion des portefeuilles
+ * Contrôleur de gestion des portefeuilles (M2 — soldes entiers & autorisation stricte)
  */
 
 namespace App\Application\Http\Controllers\Api\V1;
@@ -11,41 +13,69 @@ use App\Application\Http\Requests\Wallet\CreateWalletRequest;
 use App\Application\Http\Resources\WalletResource;
 use App\Application\Http\Resources\WalletTransactionResource;
 use App\Domain\Merchant\Models\Company;
+use App\Domain\Wallet\Models\Wallet;
+use App\Domain\Wallet\Repositories\WalletRepository;
 use App\Domain\Wallet\Repositories\WalletTransactionRepository;
 use App\Domain\Wallet\Services\WalletService;
+use App\Shared\Support\Currency;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class WalletController extends Controller
 {
     public function __construct(
         private readonly WalletService $walletService,
+        private readonly WalletRepository $walletRepository,
         private readonly WalletTransactionRepository $transactionRepository
     ) {}
 
-    /**
-     * Récupère tous les portefeuilles d'une entreprise
-     */
     public function index(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
         $this->authorize('view', $company);
-        $balances = $this->walletService->getAllBalances($company);
+        $this->authorize('viewAny', Wallet::class);
 
         return response()->json([
             'success' => true,
-            'data' => $balances,
+            'data' => $this->walletService->getAllBalances($company),
         ]);
     }
 
     /**
-     * Crée un nouveau portefeuille pour une entreprise
+     * Crée un portefeuille. Si un solde initial (unités mineures) est fourni, il est
+     * enregistré via un crédit « initial_funding » équilibré en partie double.
      */
     public function store(CreateWalletRequest $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
-        $this->authorize('view', $company);
-        $wallet = $this->walletService->createWallet($company, $request->input('currency'));
+        $this->authorize('create', Wallet::class);
+
+        $currency = Currency::normalize((string) $request->input('currency'));
+        $initialMinor = $request->integer('balance', 0);
+
+        $wallet = DB::transaction(function () use ($company, $currency, $initialMinor, $request): Wallet {
+            $wallet = $this->walletService->createWallet($company, $currency);
+
+            if ($initialMinor > 0) {
+                $wallet = $this->walletService->creditWallet(
+                    $company,
+                    $initialMinor,
+                    $currency,
+                    null,
+                    'Approvisionnement initial du portefeuille',
+                    'initial_funding',
+                    (string) $wallet->id,
+                    'credit',
+                );
+            }
+
+            if ($request->filled('status') && $request->input('status') !== 'active') {
+                $wallet->update(['status' => $request->input('status')]);
+            }
+
+            return $wallet->refresh();
+        }, 5);
 
         return response()->json([
             'success' => true,
@@ -54,32 +84,40 @@ class WalletController extends Controller
         ], 201);
     }
 
-    /**
-     * Affiche le solde d'un portefeuille
-     */
     public function show(int $companyId, string $currency): JsonResponse
     {
         $company = Company::findOrFail($companyId);
         $this->authorize('view', $company);
-        $balance = $this->walletService->getBalance($company, $currency);
+
+        $wallet = $this->walletRepository->findByCompanyAndCurrency((int) $company->id, Currency::normalize($currency));
+        if ($wallet !== null) {
+            $this->authorize('view', $wallet);
+        }
 
         return response()->json([
             'success' => true,
-            'data' => $balance,
+            'data' => $this->walletService->getBalance($company, $currency),
         ]);
     }
 
-    /**
-     * Récupère les transactions d'un portefeuille
-     */
     public function transactions(int $companyId, string $currency, Request $request): JsonResponse
     {
         $company = Company::findOrFail($companyId);
         $this->authorize('view', $company);
-        $wallet = $this->walletService->getOrCreateWallet($company, $currency);
 
-        $perPage = $request->input('per_page', 15);
-        $transactions = $this->transactionRepository->getByWalletId($wallet->id, $perPage);
+        // Ne crée plus un wallet vide en simple lecture d'historique.
+        $wallet = $this->walletRepository->findByCompanyAndCurrency((int) $company->id, Currency::normalize($currency));
+        if ($wallet === null) {
+            return response()->json([
+                'success' => true,
+                'data' => [],
+                'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 15, 'total' => 0],
+            ]);
+        }
+
+        $this->authorize('view', $wallet);
+        $perPage = min(100, max(1, $request->integer('per_page', 15)));
+        $transactions = $this->transactionRepository->getByWalletId((int) $wallet->id, $perPage);
 
         return response()->json([
             'success' => true,
@@ -93,13 +131,13 @@ class WalletController extends Controller
         ]);
     }
 
-    /**
-     * Gèle un portefeuille
-     */
     public function freeze(int $companyId, string $currency): JsonResponse
     {
         $company = Company::findOrFail($companyId);
-        $this->authorize('view', $company);
+        $wallet = $this->walletRepository->findByCompanyAndCurrency((int) $company->id, Currency::normalize($currency));
+        abort_if($wallet === null, 404, 'Portefeuille introuvable.');
+        $this->authorize('freeze', $wallet);
+
         $this->walletService->freezeWallet($company, $currency);
 
         return response()->json([
@@ -108,13 +146,13 @@ class WalletController extends Controller
         ]);
     }
 
-    /**
-     * Dégèle un portefeuille
-     */
     public function unfreeze(int $companyId, string $currency): JsonResponse
     {
         $company = Company::findOrFail($companyId);
-        $this->authorize('view', $company);
+        $wallet = $this->walletRepository->findByCompanyAndCurrency((int) $company->id, Currency::normalize($currency));
+        abort_if($wallet === null, 404, 'Portefeuille introuvable.');
+        $this->authorize('unfreeze', $wallet);
+
         $this->walletService->unfreezeWallet($company, $currency);
 
         return response()->json([
@@ -123,18 +161,15 @@ class WalletController extends Controller
         ]);
     }
 
-    /**
-     * Récupère les statistiques des portefeuilles
-     */
     public function stats(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
         $this->authorize('view', $company);
-        $stats = $this->walletService->getStats($company);
+        $this->authorize('viewAny', Wallet::class);
 
         return response()->json([
             'success' => true,
-            'data' => $stats,
+            'data' => $this->walletService->getStats($company),
         ]);
     }
 }

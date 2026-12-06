@@ -6,10 +6,12 @@
 
 namespace App\Domain\Subscription\Repositories;
 
+use App\Domain\Merchant\Models\Company;
 use App\Domain\Subscription\Models\Subscription;
 use App\Domain\Subscription\Models\SubscriptionInvoice;
 use App\Shared\Enums\SubscriptionInterval;
 use App\Shared\Enums\SubscriptionStatus;
+use App\Shared\Support\Money;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -107,9 +109,17 @@ class SubscriptionRepository
             ->where('status', SubscriptionStatus::EXPIRED->value)
             ->count();
 
-        $totalRevenue = SubscriptionInvoice::whereHas('subscription', function ($query) use ($companyId) {
-            $query->where('company_id', $companyId);
-        })->where('status', 'paid')->sum('amount');
+        $defaultCurrency = (string) (Company::withoutTenancy()->whereKey($companyId)->value('default_currency') ?? 'EUR');
+        $revenueByCurrency = SubscriptionInvoice::withoutTenancy()
+            ->whereHas('subscription', fn ($q) => $q->where('company_id', $companyId))
+            ->where('status', 'paid')
+            ->selectRaw('currency, SUM(amount) as total_minor')
+            ->groupBy('currency')
+            ->pluck('total_minor', 'currency')
+            ->map(fn ($v): int => (int) $v)
+            ->all();
+        $totalRevenue = $revenueByCurrency[$defaultCurrency] ?? 0;
+        $mrrByCurrency = $this->calculateMRRByCurrency($companyId);
 
         return [
             'total_subscriptions' => $total,
@@ -117,40 +127,43 @@ class SubscriptionRepository
             'past_due_subscriptions' => $pastDue,
             'cancelled_subscriptions' => $cancelled,
             'expired_subscriptions' => $expired,
-            'total_revenue' => $totalRevenue,
-            'monthly_recurring_revenue' => $this->calculateMRR($companyId),
+            'currency' => $defaultCurrency,
+            'total_revenue' => (int) $totalRevenue,
+            'total_revenue_by_currency' => $revenueByCurrency,
+            'monthly_recurring_revenue' => $mrrByCurrency[$defaultCurrency] ?? 0,
+            'monthly_recurring_revenue_by_currency' => $mrrByCurrency,
         ];
     }
 
     /**
      * Calcule le MRR (Monthly Recurring Revenue)
      */
-    private function calculateMRR(int $companyId): float
+    private function calculateMRRByCurrency(int $companyId): array
     {
-        $mrr = 0;
+        $mrrByCurrency = [];
 
-        $subscriptions = Subscription::forCompany($companyId)
+        $subscriptions = Subscription::withoutTenancy()
+            ->forCompany($companyId)
             ->active()
             ->get();
 
         foreach ($subscriptions as $subscription) {
-            $amount = $subscription->amount;
+            $currency = (string) $subscription->currency;
+            $count = max(1, (int) ($subscription->interval_count ?? 1));
+            $monthly = Money::ofMinor((int) $subscription->amount, $currency);
 
-            // Convertir en montant mensuel
-            if ($subscription->interval === SubscriptionInterval::YEARLY) {
-                $amount = $amount / 12;
-            } elseif ($subscription->interval === SubscriptionInterval::QUARTERLY) {
-                $amount = $amount / 3;
-            } elseif ($subscription->interval === SubscriptionInterval::WEEKLY) {
-                $amount = $amount * 4.33;
-            } elseif ($subscription->interval === SubscriptionInterval::DAILY) {
-                $amount = $amount * 30;
-            }
+            $monthly = match ($subscription->interval) {
+                SubscriptionInterval::YEARLY => $monthly->divide(12 * $count),
+                SubscriptionInterval::QUARTERLY => $monthly->divide(3 * $count),
+                SubscriptionInterval::MONTHLY => $monthly->divide($count),
+                SubscriptionInterval::WEEKLY => $monthly->multiply('4.33')->divide($count),
+                SubscriptionInterval::DAILY => $monthly->multiply(30)->divide($count),
+            };
 
-            $mrr += $amount;
+            $mrrByCurrency[$currency] = ($mrrByCurrency[$currency] ?? 0) + $monthly->minorAmount();
         }
 
-        return round($mrr, 2);
+        return $mrrByCurrency;
     }
 
     // ==================== Factures ====================

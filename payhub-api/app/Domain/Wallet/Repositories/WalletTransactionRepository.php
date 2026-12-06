@@ -65,9 +65,9 @@ class WalletTransactionRepository
     /**
      * Calcule le total des crédits d'un portefeuille
      */
-    public function getTotalCredits(int $walletId): float
+    public function getTotalCredits(int $walletId): int
     {
-        return WalletTransaction::where('wallet_id', $walletId)
+        return (int) WalletTransaction::where('wallet_id', $walletId)
             ->credits()
             ->sum('amount');
     }
@@ -75,10 +75,10 @@ class WalletTransactionRepository
     /**
      * Calcule le total des débits d'un portefeuille
      */
-    public function getTotalDebits(int $walletId): float
+    public function getTotalDebits(int $walletId): int
     {
-        return WalletTransaction::where('wallet_id', $walletId)
+        return abs((int) WalletTransaction::where('wallet_id', $walletId)
             ->debits()
-            ->sum('amount');
+            ->sum('amount'));
     }
 }

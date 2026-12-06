@@ -21,7 +21,7 @@ class CheckoutAndIntentTest extends TestCase
         $company = Company::factory()->create();
 
         $session = app(CheckoutSessionService::class)->createSession($company, [
-            'amount' => 49.90,
+            'amount' => 4_990,
             'currency' => 'EUR',
             'customer_email' => 'buyer@example.com',
             'success_url' => 'https://shop.example.com/success',
@@ -41,7 +41,7 @@ class CheckoutAndIntentTest extends TestCase
         $company = Company::factory()->create();
 
         $intent = app(PaymentIntentService::class)->createIntent($company, [
-            'amount' => 120.00,
+            'amount' => 12_000,
             'currency' => 'EUR',
             'payment_method_types' => ['card'],
         ]);

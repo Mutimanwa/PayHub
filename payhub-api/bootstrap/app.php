@@ -8,6 +8,7 @@ use App\Application\Http\Middleware\RateLimitMiddleware;
 use App\Application\Http\Middleware\ResolveTenant;
 use App\Application\Http\Middleware\VerifyApiKeyMiddleware;
 use App\Application\Http\Middleware\VerifyWebhookSignatureMiddleware;
+use App\Shared\Exceptions\MoneyOverflowException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -125,6 +126,16 @@ return Application::configure(basePath: dirname(__DIR__))
                     'message' => $message,
                     'request_id' => $request->attributes->get('request_id'),
                 ], $status, $e->getHeaders());
+            }
+        });
+
+        $exceptions->render(function (MoneyOverflowException $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage() !== '' ? $e->getMessage() : 'Montant hors limites (int64).',
+                    'request_id' => $request->attributes->get('request_id'),
+                ], 422);
             }
         });
 

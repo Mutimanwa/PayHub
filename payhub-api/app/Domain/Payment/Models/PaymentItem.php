@@ -7,6 +7,7 @@
 
 namespace App\Domain\Payment\Models;
 
+use App\Shared\Support\Money;
 use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -31,8 +32,8 @@ class PaymentItem extends Model
      */
     protected $casts = [
         'quantity' => 'integer',
-        'unit_price' => 'decimal:2',
-        'total_price' => 'decimal:2',
+        'unit_price' => 'integer',
+        'total_price' => 'integer',
     ];
 
     /**
@@ -50,10 +51,10 @@ class PaymentItem extends Model
      */
     protected static function booted()
     {
-        static::saving(function ($item) {
-            if ($item->quantity && $item->unit_price) {
-                $item->total_price = $item->quantity * $item->unit_price;
-            }
+        static::saving(function (PaymentItem $item): void {
+            $quantity = (int) ($item->quantity ?? 1);
+            $unitPrice = (int) ($item->unit_price ?? 0);
+            $item->total_price = Money::minorProduct($unitPrice, $quantity);
         });
     }
 

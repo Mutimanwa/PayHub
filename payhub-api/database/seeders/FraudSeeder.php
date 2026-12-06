@@ -26,7 +26,7 @@ class FraudSeeder extends Seeder
                 'company_id' => $company->id,
                 'name' => 'Montant élevé',
                 'condition_type' => FraudRuleConditionType::AMOUNT_THRESHOLD->value,
-                'condition_value' => ['threshold' => 1000],
+                'condition_value' => ['threshold' => 100_000, 'currency' => 'EUR'],
                 'action' => FraudRuleAction::FLAG->value,
                 'priority' => 10,
                 'is_active' => true,

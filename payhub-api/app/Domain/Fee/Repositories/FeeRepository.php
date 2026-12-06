@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * Repository pour les règles de frais
  */
@@ -7,73 +9,109 @@
 namespace App\Domain\Fee\Repositories;
 
 use App\Domain\Fee\Models\FeeRule;
+use App\Shared\Support\Currency;
 use Illuminate\Support\Collection;
 
 class FeeRepository
 {
-    /**
-     * Crée une nouvelle règle de frais
-     */
     public function create(array $data): FeeRule
     {
         return FeeRule::create($data);
     }
 
-    /**
-     * Trouve une règle par son ID
-     */
     public function findById(int $id): ?FeeRule
     {
         return FeeRule::find($id);
     }
 
-    /**
-     * Récupère les règles d'une entreprise
-     */
     public function getByCompanyId(int $companyId): Collection
     {
-        return FeeRule::forCompany($companyId)
+        return FeeRule::withoutTenancy()
+            ->where(fn ($q) => $q->where('company_id', $companyId)->orWhereNull('company_id'))
             ->active()
             ->get();
     }
 
-    /**
-     * Récupère les règles par fournisseur
-     */
     public function getByProviderId(int $providerId): Collection
     {
-        return FeeRule::forProvider($providerId)
+        return FeeRule::withoutTenancy()
+            ->forProvider($providerId)
             ->active()
             ->get();
     }
 
     /**
-     * Récupère une règle spécifique
+     * Sélectionne la règle la plus spécifique pour (entreprise, PSP, type, devise).
+     * Une règle libellée dans une autre devise n'est JAMAIS appliquée (fixed_amount BIF != USD).
      */
-    public function getSpecificRule(int $companyId, int $providerId, string $type): ?FeeRule
+    public function findApplicableRule(int $companyId, ?int $providerId, string $type, string $currency): ?FeeRule
     {
-        return FeeRule::forCompany($companyId)
+        $currency = Currency::normalize($currency);
+
+        $base = fn () => FeeRule::withoutTenancy()
+            ->byType($type)
+            ->byCurrency($currency)
+            ->active();
+
+        if ($providerId !== null) {
+            $specific = $base()
+                ->where('company_id', $companyId)
+                ->where('provider_id', $providerId)
+                ->orderByDesc('id')
+                ->first();
+
+            if ($specific !== null) {
+                return $specific;
+            }
+        }
+
+        $companyRule = $base()
+            ->where('company_id', $companyId)
+            ->whereNull('provider_id')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($companyRule !== null) {
+            return $companyRule;
+        }
+
+        $globalProviderRule = $providerId !== null
+            ? $base()->whereNull('company_id')->where('provider_id', $providerId)->orderByDesc('id')->first()
+            : null;
+
+        if ($globalProviderRule !== null) {
+            return $globalProviderRule;
+        }
+
+        return $base()
+            ->whereNull('company_id')
+            ->whereNull('provider_id')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    public function getSpecificRule(int $companyId, int $providerId, string $type, string $currency = 'EUR'): ?FeeRule
+    {
+        return FeeRule::withoutTenancy()
+            ->forCompany($companyId)
             ->forProvider($providerId)
             ->byType($type)
+            ->byCurrency($currency)
             ->active()
             ->first();
     }
 
-    /**
-     * Récupère la règle par défaut pour un type
-     */
-    public function getDefaultRule(string $type): ?FeeRule
+    public function getDefaultRule(string $type, string $currency = 'EUR'): ?FeeRule
     {
-        return FeeRule::whereNull('company_id')
+        return FeeRule::withoutTenancy()
+            ->whereNull('company_id')
             ->whereNull('provider_id')
             ->byType($type)
+            ->byCurrency($currency)
             ->active()
             ->first();
     }
 
-    /**
-     * Met à jour une règle
-     */
     public function update(FeeRule $rule, array $data): FeeRule
     {
         $rule->fill($data);
@@ -82,27 +120,18 @@ class FeeRepository
         return $rule;
     }
 
-    /**
-     * Supprime une règle
-     */
     public function delete(FeeRule $rule): bool
     {
-        return $rule->delete();
+        return (bool) $rule->delete();
     }
 
-    /**
-     * Active une règle
-     */
     public function activate(int $id): void
     {
-        FeeRule::where('id', $id)->update(['is_active' => true]);
+        FeeRule::withoutTenancy()->where('id', $id)->update(['is_active' => true]);
     }
 
-    /**
-     * Désactive une règle
-     */
     public function deactivate(int $id): void
     {
-        FeeRule::where('id', $id)->update(['is_active' => false]);
+        FeeRule::withoutTenancy()->where('id', $id)->update(['is_active' => false]);
     }
 }

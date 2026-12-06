@@ -1,7 +1,8 @@
 # Plan de correction et de mise en marche de PayHub
 
 > **Branche de référence :** `arena/5dc99510-payhub` (base : `migration` @ `9ea60e0`)
-> **Périmètre :** `payhub-api` (Laravel 12 / PHP 8.2+ — 189 routes, 45 tables, 249 classes `App\`)
+> **Périmètre :** `payhub-api` (Laravel 12 / PHP 8.2+ — 188 routes `api/v1`, 45 tables, classes `App\` PSR-4 strictes)
+> **Avancement :** M0 ✅ · M1 ✅ · M2 ✅ · prochain jalon : **M3** (drivers PSP réels sandbox & files de webhooks)
 > **Objectif :** faire passer PayHub d'un squelette non démarrable à une plateforme **exécutable en local en une commande**, **sécurisée**, **financièrement fiable**, avec **un parcours de paiement complet de bout en bout en sandbox**, puis prête pour un **pilote en production**.
 
 ---
@@ -36,7 +37,7 @@ Estimations exprimées en **jours-homme (jh)** pour un développeur confirmé La
 
 ### M0 — Remise en état du socle, migrations & CI (3 jh) — ✅ LIVRÉ
 
-**Objectif :** `php artisan` démarre, les 189 routes se chargent, `migrate:fresh --seed` passe, les tests tournent sur chaque Pull Request.
+**Objectif :** `php artisan` démarre, les 188 routes se chargent, `migrate:fresh --seed` passe, les tests tournent sur chaque Pull Request.
 
 #### Tâches
 - [x] **Namespaces & autoloading PSR-4**
@@ -139,17 +140,17 @@ php artisan test                              # suite verte
 
 ---
 
-### M2 — Fiabilisation financière : Montants, Wallet & Ledger (5 jh)
+### M2 — Fiabilisation financière : Montants, Wallet & Ledger (5 jh) — ✅ LIVRÉ
 
 **Objectif :** zéro erreur d'arrondi, zéro double crédit sous concurrence, comptabilité en partie double équilibrée.
 
 #### Tâches
-- [ ] **Value Object `Money` & migration des colonnes**
+- [x] **Value Object `Money` & migration des colonnes**
   - Créer `App\Shared\Support\Money` (montant entier en unité mineure + devise ISO + exposant : `BIF = 0`, `USD/EUR = 2`) avec opérations internes en `bcmath`.
   - Convertir en `bigInteger` (unités mineures) : `payments(amount, fee, net_amount)`, `payment_items(unit_price, total_price)`, `refunds.amount`, `payouts.amount`, `wallets(balance, ledger_balance, frozen_amount)`, `wallet_transactions(amount, balance_before, balance_after)`, `fee_rules.fixed_amount`, `ledger_entries.amount`.
   - Mettre à jour les `FormRequest` : accepter `amount` en **unité mineure entière** (`integer|min:1`, convention Stripe — documenté dans OpenAPI) ou un objet `{ amount_minor, currency }`. Ne plus accepter de flottants.
   - Adapter `PaymentResource` / `WalletResource` pour exposer `amount` (entier) + `currency` (+ éventuellement `amount_formatted` pour l'affichage).
-- [ ] **Concurrence & intégrité du Wallet**
+- [x] **Concurrence & intégrité du Wallet**
   - Dans `WalletService::creditWallet()` / `debitWallet()` / `freezeAmount()` :
     ```php
     $wallet = Wallet::where('company_id', $company->id)
@@ -160,7 +161,7 @@ php artisan test                              # suite verte
     Création du wallet protégée par `UNIQUE(company_id, currency)` + rattrapage de `UniqueConstraintViolationException` (puis re-lecture avec `lockForUpdate()`).
   - Ajouter `UNIQUE(source_type, source_id, type)` sur `wallet_transactions` (ex. un `payment_id` donné ne peut générer qu'un seul crédit `credit`).
   - Vérifier `frozen_amount <= balance` et interdire tout solde négatif en base (`CHECK (balance >= 0)` sur MySQL 8).
-- [ ] **Comptabilité en partie double (`LedgerService`)**
+- [x] **Comptabilité en partie double (`LedgerService`)**
   - Tables `ledger_accounts` (ex. `merchant_available:{wallet_id}`, `gateway_fees_revenue`, `psp_clearing:{provider_id}`, `psp_receivable`) et `ledger_entries` (`transaction_uuid`, `account_id`, `debit_minor`, `credit_minor`, `currency`).
   - Règle d'invariant : pour chaque `transaction_uuid` et `currency`, `SUM(debit_minor) === SUM(credit_minor)`, sinon rollback complet.
   - Exemple d'écriture lors d'un paiement de 10 000 BIF avec 250 BIF de frais :
@@ -169,7 +170,7 @@ php artisan test                              # suite verte
     - Crédit `gateway_fees_revenue` : 250
   - Exécuter l'écriture ledger **dans la même `DB::transaction`** que la mise à jour du wallet.
   - Remplacer `getLedgerBalance()` (`->get()` en mémoire) par des agrégats SQL `SUM(debit_minor) - SUM(credit_minor)` groupés par compte/devise.
-- [ ] **Idempotence des paiements**
+- [x] **Idempotence des paiements**
   - `UNIQUE(company_id, idempotency_key)` sur `payments` + colonne `idempotency_request_hash` (SHA-256 du payload normalisé).
   - En cas de doublon :
     - même hash → retourner le paiement existant (`200 OK`, en-tête `Idempotent-Replay: true`) ;
@@ -182,6 +183,19 @@ php artisan test                              # suite verte
 - Envoi du webhook `payment.succeeded` 3 fois → solde crédité **1 seule fois**, 1 seule transaction wallet, ledger équilibré.
 - Test de concurrence de débits simultanés sur un wallet de 1 000 : jamais de solde négatif ni de mise à jour perdue.
 - Test `FeeCalculationServiceTest` en `BIF` (arrondi entier, 0 décimale) et `USD` (2 décimales, cas limites `0.005`).
+
+> **Résultats mesurés à la clôture de M2 (branche `arena/5dc99510-payhub`) :**
+> - **Value Object `Money` & entiers mineurs de bout en bout (D3)** : `App\Shared\Support\{Currency, Money}` (exposants ISO : `BIF`/`XOF`/`XAF`/`RWF`/`JPY` = 0, `BHD`/`KWD` = 3, défaut 2 ; calculs `bcmath` échelle 12, arrondi demi-supérieur loin de zéro, garde anti-débordement `int64` via `bccomp`, `Money::format('fr')` avec espaces fines insécables). Toutes les colonnes monétaires (`payments`, `payment_items`, `payment_splits`, `refunds`, `payouts`, `wallets`, `wallet_transactions`, `fee_rules.fixed_amount`, `subscription_invoices`, `checkout_sessions`, `payment_intents`, `customers.total_spent`, `daily_summaries`, `ledger_entries`) sont en `bigInteger` ; `fee_rules.percentage` passe en `decimal(8,4)`. Règle de validation `App\Shared\Rules\MinorAmount` branchée sur tous les `FormRequest` monétaires : rejette `100.0` (même flottant JSON mathématiquement entier), chaînes numériques et notation scientifique (`422`). Les 14 `JsonResource` monétaires exposent l'entier + `currency` + `*_formatted` ; tous les agrégats de reporting/dashboard sont groupés par `currency` (aucune somme inter-devises).
+> - **Frais par devise** : `FeeCalculationService` / `FeeCalculator` calculent `% + fixe` en unités mineures via `Money`, appliquent le plafonnement `[min, max]` puis bornent à `<= brut` (jamais de `net_amount < 0`). Configuration par défaut `GATEWAY_DEFAULT_FEE_FIXED_MINOR=30` (USD) et `GATEWAY_DEFAULT_FEE_FIXED_BIF_MINOR=0` (BIF).
+> - **Concurrence & intégrité du Wallet** : création protégée par `UNIQUE(company_id, currency)` + rattrapage `UniqueConstraintViolationException` puis `lockForUpdate()` ; garde SQL atomique `balance - frozen_amount >= montant` (`affected === 1` requis, sinon `InsufficientFundsException` → `422`) qui interdit tout solde négatif et toute entame des fonds gelés ; `UNIQUE(source_type, source_id, type)` sur `wallet_transactions` + savepoints de rattrapage ; contraintes `CHECK` portables SQLite/MySQL 8 via `App\Shared\Database\SchemaCheckConstraints` (`balance >= 0`, `frozen_amount >= 0`, `ledger_balance >= 0`, `frozen_amount <= balance`).
+> - **Grand livre en partie double (`LedgerService`)** : `postTransaction()` est **entièrement auto-atomique** (`DB::transaction(..., 5)`, pré-lecture idempotente par `transaction_uuid` avant résolution des comptes, rattrapage de collision d'UUID). Comptes : `merchant_available:{walletId}`, `merchant_frozen:{walletId}`, `gateway_fees_revenue`, `psp_clearing:{providerId|0}`, `psp_receivable:{id}`, `payout_settlement`, `platform_suspense`. Vérification SQL `SUM(debit_minor) === SUM(credit_minor)` par devise avant validation + garde SQL anti-altération des soldes de comptes (`CHECK` `debit_minor >= 0`, `credit_minor >= 0`, XOR strict débit/crédit). Déséquilibre → `UnbalancedLedgerException` + rollback intégral (comptes ET écritures). `getLedgerBalance()` repose uniquement sur des agrégats SQL groupés.
+> - **Cycle complet paiement, remboursement & payout** :
+>   - Paiement/webhook `payment.succeeded` : `D psp_clearing:{providerId}` (brut) / `C merchant_available` (net) / `C gateway_fees_revenue` (frais), dans la même transaction que le crédit wallet. Webhook répété 3× → 1 seul crédit ; échec tardif après succès ignoré.
+>   - Remboursement (`RefundService`) : débite **réellement** `merchant_available` et le wallet marchand (`D merchant_available` / `C psp_clearing`), borné au montant remboursable et aux fonds disponibles.
+>   - Payout (`PayoutService`, avec `payouts.provider_id`) : gel (`D merchant_available` / `C merchant_frozen`) → décaissement (`D payout_settlement` / `C psp_clearing:{providerId}`, exige `psp_clearing >= montant`) → capture (`D merchant_frozen` / `C payout_settlement`, solde `payout_settlement` = 0) ; échec/annulation après décaissement → contre-passation PSP (`disbursement_reversal`) puis dégel.
+> - **Idempotence paiement & confirmation** : `UNIQUE(company_id, idempotency_key)` + `idempotency_request_hash` (`App\Shared\Support\IdempotencyHasher`, SHA-256 canonique du payload normalisé). Rejeu identique → `200 OK` + `Idempotent-Replay: true` ; création → `201 Created` ; même clé + payload différent → `409 Conflict` (`IdempotencyConflictException`). Pré-lecture hors transaction + `UNIQUE` + re-lecture au rattrapage (sûr sous course InnoDB/SQLite). `confirmPayment()` idempotent sur `provider_transaction_id` identique, `409` si identifiant PSP différent.
+> - **Génération OpenAPI débloquée** : ajout de `App\Application\Http\OpenApi\OpenApiSpec` (`Info`, serveur `/api/v1`, schémas `bearerAuth` Sanctum / `apiKeyAuth` / `apiSecretAuth`) et correction de `config/l5-swagger.php` (`docs_json` relatif à `paths.docs`, doublon de chemin corrigé) → `php artisan l5-swagger:generate` fonctionne (annotations fines complétées en M4).
+> - **Vérifications locales** : `vendor/bin/pint --test` **PASS (358 fichiers)** ; `vendor/bin/phpstan analyse` (niveau 5, sans baseline) **0 erreur** ; `grep -rn "float \$amount" app/` → **0 résultat** ; `php artisan route:list --path=api/v1` : **188 routes** ; `php artisan migrate:fresh --seed` SQLite **OK** ; `php artisan l5-swagger:generate` **OK** ; `vendor/bin/phpunit` : **119 tests, 864 assertions, 0 échec, 1 skipped** (35 nouveaux tests M2 : `MoneyAndIdempotencyHasherTest`, `FeeCalculationServiceTest`, `WalletLedgerConcurrencyTest`, `RefundPayoutLedgerTest` ; le test natif 8 processus est ignoré uniquement sous PHP-WASM et s'exécute sur les runners CI Linux).
 
 ---
 
@@ -343,7 +357,7 @@ Test Feature de bout en bout (`PaymentEndToEndTest`) vert et reproductible :
 
 ---
 
-## 5. Backlog technique immédiat (tickets M0 & M1 prêts à créer)
+## 5. Backlog technique initial (tickets M0, M1 & M2 — soldés)
 
 | Fichier / Dossier | Problème constaté | Correction attendue | Jalon |
 |---|---|---|---|
@@ -375,7 +389,7 @@ Test Feature de bout en bout (`PaymentEndToEndTest`) vert et reproductible :
 
 ## 6. Procédures de mise en marche
 
-> ⚠️ **Important :** les commandes ci-dessous constituent la **procédure cible**. Tant que le **jalon M0** n'est pas terminé, le chargement des routes et `db:seed` échoueront (classes inexistantes).
+> ✅ **État d'exécution (après M0–M2) :** le chargement des 188 routes, `migrate:fresh --seed`, `l5-swagger:generate` et la suite de tests (119 tests / 864 assertions) fonctionnent sur SQLite et MySQL 8. Les paiements utilisent le PSP `fake` en attendant les drivers PSP sandbox réels (M3).
 
 ### 6.1 Mode A — Démarrage local natif (Linux / macOS / WSL2)
 
@@ -466,7 +480,7 @@ curl -sS "$BASE/auth/me" -H "Authorization: Bearer $TOKEN" -H "Accept: applicati
 #   -d '{"amount": 10000, "currency": "BIF", "customer_phone": "+25779000000"}'
 ```
 
-> **Note sur le format actuel avant M2 :** `CreatePaymentRequest` exige encore `company_id` et un `amount` numérique avec `min:0.01`, et `createPayment()` exige un `CompanyProvider` actif. La suite de tests M0 devra configurer un `CompanyProvider` actif dans ses factories jusqu'à l'introduction du guard `api-key` (M1).
+> **Contrat actuel (depuis M1 & M2) :** `company_id` n'est **jamais** requis dans le corps (il est résolu par le guard `api-key` ou Sanctum + `X-Company-Id`). `amount` est un **entier strict en unités mineures** (`10000` BIF = 10 000 BIF ; `1050` USD = 10,50 USD) : les flottants (`100.0`), chaînes et `amount <= 0` renvoient `422`. `Idempotency-Key` est obligatoire : première requête → `201`, rejeu identique → `200` + `Idempotent-Replay: true`, même clé avec un autre payload → `409`. Le paiement exige un `CompanyProvider` actif dont le `mode` correspond à l'environnement de la clé (`test` ↔ `sandbox`, `live` ↔ `production`).
 
 ### 6.4 Mode C — Déploiement Staging / Production (cible M5)
 

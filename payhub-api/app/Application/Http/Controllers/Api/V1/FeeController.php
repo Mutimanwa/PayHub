@@ -1,18 +1,25 @@
 <?php
 
+declare(strict_types=1);
+
 /**
- * Contrôleur de gestion des frais
+ * Contrôleur de gestion des frais (M2 — montants entiers en unités mineures + devise)
  */
 
 namespace App\Application\Http\Controllers\Api\V1;
 
 use App\Application\Http\Controllers\Controller;
+use App\Application\Http\Requests\Fee\CreateFeeRuleRequest;
+use App\Application\Http\Resources\FeeRuleResource;
 use App\Domain\Fee\Calculators\FeeCalculator;
 use App\Domain\Fee\Models\FeeRule;
 use App\Domain\Fee\Repositories\FeeRepository;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Provider\Models\Provider;
 use App\Shared\Enums\FeeType;
+use App\Shared\Enums\PermissionEnum;
+use App\Shared\Rules\MinorAmount;
+use App\Shared\Support\Currency;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,34 +32,34 @@ class FeeController extends Controller
         private readonly FeeCalculator $feeCalculator
     ) {}
 
-    /**
-     * Calcule les frais pour un montant donné
-     */
     public function calculate(Request $request): JsonResponse
     {
-        $request->validate([
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'company_id' => ['required', 'integer', 'exists:companies,id'],
+        $validated = $request->validate([
+            'amount' => ['required', 'integer', MinorAmount::positive()],
+            'company_id' => ['nullable', 'integer', 'exists:companies,id'],
+            'currency' => ['nullable', 'string', 'regex:/^[A-Za-z]{3}$/'],
             'provider_id' => ['nullable', 'integer', 'exists:providers,id'],
             'fee_type' => ['nullable', 'string', Rule::in(array_column(FeeType::cases(), 'value'))],
         ]);
 
-        $tenantCompanyId = app(TenantContext::class)->companyId() ?? (int) $request->input('company_id');
+        $tenantCompanyId = app(TenantContext::class)->companyId()
+            ?? (isset($validated['company_id']) ? (int) $validated['company_id'] : null);
+
+        abort_if($tenantCompanyId === null, 422, 'Un contexte entreprise est requis pour calculer les frais.');
+
         $company = Company::findOrFail($tenantCompanyId);
         $this->authorize('view', $company);
-        $provider = null;
 
-        if ($request->has('provider_id')) {
-            $provider = Provider::find($request->input('provider_id'));
-        }
-
-        $type = $request->input('fee_type', FeeType::TRANSACTION->value);
+        $currency = Currency::normalize((string) ($validated['currency'] ?? $company->default_currency ?? 'EUR'));
+        $provider = isset($validated['provider_id']) ? Provider::find((int) $validated['provider_id']) : null;
+        $type = (string) ($validated['fee_type'] ?? FeeType::TRANSACTION->value);
 
         $result = $this->feeCalculator->calculateTransactionFee(
-            $request->input('amount'),
+            (int) $validated['amount'],
             $company,
             $provider,
-            $type
+            $type,
+            $currency
         );
 
         return response()->json([
@@ -61,9 +68,6 @@ class FeeController extends Controller
         ]);
     }
 
-    /**
-     * Liste les règles de frais d'une entreprise
-     */
     public function index(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
@@ -72,77 +76,70 @@ class FeeController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $rules,
+            'data' => FeeRuleResource::collection($rules),
         ]);
     }
 
-    /**
-     * Crée une règle de frais
-     */
-    public function store(Request $request, int $companyId): JsonResponse
+    public function store(CreateFeeRuleRequest $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
-        $this->authorize('view', $company);
+        $this->authorize('permission', PermissionEnum::CONFIGURE_PROVIDER->value);
 
-        $validated = $request->validate([
-            'provider_id' => ['nullable', 'integer', 'exists:providers,id'],
-            'fee_type' => ['required', 'string', Rule::in(array_column(FeeType::cases(), 'value'))],
-            'percentage' => ['required', 'numeric', 'min:0', 'max:100'],
-            'fixed_amount' => ['nullable', 'numeric', 'min:0'],
-            'min_amount' => ['nullable', 'numeric', 'min:0'],
-            'max_amount' => ['nullable', 'numeric', 'min:0'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
-
+        $validated = $request->validated();
         $validated['company_id'] = $companyId;
+        $validated['fixed_amount'] = (int) ($validated['fixed_amount'] ?? 0);
 
         $rule = $this->feeRepository->create($validated);
 
         return response()->json([
             'success' => true,
             'message' => 'Règle de frais créée avec succès.',
-            'data' => $rule,
+            'data' => new FeeRuleResource($rule),
         ], 201);
     }
 
-    /**
-     * Met à jour une règle de frais
-     */
     public function update(Request $request, int $companyId, int $ruleId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
-        $this->authorize('view', $company);
-        $rule = FeeRule::where('company_id', $companyId)
-            ->findOrFail($ruleId);
+        $this->authorize('permission', PermissionEnum::CONFIGURE_PROVIDER->value);
+
+        $rule = FeeRule::withoutTenancy()->where('company_id', $companyId)->findOrFail($ruleId);
 
         $validated = $request->validate([
             'provider_id' => ['nullable', 'integer', 'exists:providers,id'],
             'fee_type' => ['nullable', 'string', Rule::in(array_column(FeeType::cases(), 'value'))],
+            'currency' => ['nullable', 'string', 'regex:/^[A-Za-z]{3}$/'],
             'percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'fixed_amount' => ['nullable', 'numeric', 'min:0'],
-            'min_amount' => ['nullable', 'numeric', 'min:0'],
-            'max_amount' => ['nullable', 'numeric', 'min:0'],
+            'fixed_amount' => ['nullable', 'integer', MinorAmount::nonNegative()],
+            'min_amount' => ['nullable', 'integer', MinorAmount::nonNegative()],
+            'max_amount' => ['nullable', 'integer', MinorAmount::nonNegative()],
             'is_active' => ['nullable', 'boolean'],
         ]);
+
+        if (isset($validated['currency'])) {
+            $validated['currency'] = Currency::normalize($validated['currency']);
+        }
+
+        $effectiveMin = array_key_exists('min_amount', $validated) ? $validated['min_amount'] : $rule->min_amount;
+        $effectiveMax = array_key_exists('max_amount', $validated) ? $validated['max_amount'] : $rule->max_amount;
+        if ($effectiveMin !== null && $effectiveMax !== null && (int) $effectiveMax < (int) $effectiveMin) {
+            abort(422, 'Le plafond de frais (max_amount) ne peut pas être inférieur au plancher (min_amount).');
+        }
 
         $rule = $this->feeRepository->update($rule, $validated);
 
         return response()->json([
             'success' => true,
             'message' => 'Règle de frais mise à jour avec succès.',
-            'data' => $rule,
+            'data' => new FeeRuleResource($rule),
         ]);
     }
 
-    /**
-     * Supprime une règle de frais
-     */
     public function destroy(int $companyId, int $ruleId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
-        $this->authorize('view', $company);
-        $rule = FeeRule::where('company_id', $companyId)
-            ->findOrFail($ruleId);
+        $this->authorize('permission', PermissionEnum::CONFIGURE_PROVIDER->value);
+        $rule = FeeRule::withoutTenancy()->where('company_id', $companyId)->findOrFail($ruleId);
 
         $this->feeRepository->delete($rule);
 
@@ -152,15 +149,11 @@ class FeeController extends Controller
         ]);
     }
 
-    /**
-     * Active une règle de frais
-     */
     public function activate(int $companyId, int $ruleId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
-        $this->authorize('view', $company);
-        $rule = FeeRule::where('company_id', $companyId)
-            ->findOrFail($ruleId);
+        $this->authorize('permission', PermissionEnum::CONFIGURE_PROVIDER->value);
+        FeeRule::withoutTenancy()->where('company_id', $companyId)->findOrFail($ruleId);
 
         $this->feeRepository->activate($ruleId);
 
@@ -170,15 +163,11 @@ class FeeController extends Controller
         ]);
     }
 
-    /**
-     * Désactive une règle de frais
-     */
     public function deactivate(int $companyId, int $ruleId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
-        $this->authorize('view', $company);
-        $rule = FeeRule::where('company_id', $companyId)
-            ->findOrFail($ruleId);
+        $this->authorize('permission', PermissionEnum::CONFIGURE_PROVIDER->value);
+        FeeRule::withoutTenancy()->where('company_id', $companyId)->findOrFail($ruleId);
 
         $this->feeRepository->deactivate($ruleId);
 
@@ -188,18 +177,16 @@ class FeeController extends Controller
         ]);
     }
 
-    /**
-     * Récupère les règles par défaut
-     */
     public function defaultRules(): JsonResponse
     {
-        $rules = FeeRule::whereNull('company_id')
+        $rules = FeeRule::withoutTenancy()
+            ->whereNull('company_id')
             ->whereNull('provider_id')
             ->get();
 
         return response()->json([
             'success' => true,
-            'data' => $rules,
+            'data' => FeeRuleResource::collection($rules),
         ]);
     }
 }

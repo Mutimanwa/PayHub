@@ -15,6 +15,7 @@ use App\Domain\Subscription\Repositories\SubscriptionRepository;
 use App\Shared\Enums\PaymentStatus;
 use App\Shared\Enums\SubscriptionInterval;
 use App\Shared\Enums\SubscriptionStatus;
+use App\Shared\Rules\MinorAmount;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -106,8 +107,8 @@ class SubscriptionService
             'customer_id' => ['required', 'string', 'max:255'],
             'plan_id' => ['required', 'string', 'max:255'],
             'plan_name' => ['nullable', 'string', 'max:255'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'currency' => ['nullable', 'string', 'size:3'],
+            'amount' => ['required', 'integer', MinorAmount::positive()],
+            'currency' => ['nullable', 'string', 'regex:/^[A-Z]{3}$/'],
             'interval' => ['required', 'string', 'in:daily,weekly,monthly,quarterly,yearly'],
             'interval_count' => ['nullable', 'integer', 'min:1'],
             'trial_days' => ['nullable', 'integer', 'min:0'],

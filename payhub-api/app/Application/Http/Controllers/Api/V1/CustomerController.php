@@ -7,6 +7,7 @@
 namespace App\Application\Http\Controllers\Api\V1;
 
 use App\Application\Http\Controllers\Controller;
+use App\Application\Http\Resources\CustomerResource;
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Customer\Services\CustomerService;
 use App\Domain\Merchant\Models\Company;
@@ -57,8 +58,9 @@ class CustomerController extends Controller
                     'status_label' => $customer->status_label,
                     'can_pay' => $customer->canPay(),
                     'total_payments' => $customer->total_payments,
-                    'total_spent' => $customer->total_spent,
-                    'created_at' => $customer->created_at,
+                    'total_spent' => (int) $customer->total_spent,
+                    'total_spent_by_currency' => $customer->total_spent_by_currency,
+                    'created_at' => $customer->created_at?->toIso8601String(),
                 ];
             }),
             'meta' => [
@@ -97,7 +99,7 @@ class CustomerController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Client créé avec succès.',
-            'data' => $customer,
+            'data' => new CustomerResource($customer),
         ], 201);
     }
 
@@ -150,7 +152,7 @@ class CustomerController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Client mis à jour avec succès.',
-            'data' => $customer,
+            'data' => new CustomerResource($customer),
         ]);
     }
 
@@ -169,7 +171,7 @@ class CustomerController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Client activé avec succès.',
-            'data' => $customer,
+            'data' => new CustomerResource($customer),
         ]);
     }
 
@@ -188,7 +190,7 @@ class CustomerController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Client désactivé avec succès.',
-            'data' => $customer,
+            'data' => new CustomerResource($customer),
         ]);
     }
 
@@ -207,7 +209,7 @@ class CustomerController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Client bloqué avec succès.',
-            'data' => $customer,
+            'data' => new CustomerResource($customer),
         ]);
     }
 

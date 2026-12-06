@@ -7,6 +7,7 @@
 namespace App\Application\Http\Requests\Fee;
 
 use App\Shared\Enums\FeeType;
+use App\Shared\Rules\MinorAmount;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -22,12 +23,20 @@ class CreateFeeRuleRequest extends FormRequest
         return [
             'provider_id' => ['nullable', 'integer', 'exists:providers,id'],
             'fee_type' => ['required', 'string', Rule::in(array_column(FeeType::cases(), 'value'))],
+            'currency' => ['required', 'string', 'regex:/^[A-Z]{3}$/'],
             'percentage' => ['required', 'numeric', 'min:0', 'max:100'],
-            'fixed_amount' => ['nullable', 'numeric', 'min:0'],
-            'min_amount' => ['nullable', 'numeric', 'min:0'],
-            'max_amount' => ['nullable', 'numeric', 'min:0'],
+            'fixed_amount' => ['nullable', 'integer', MinorAmount::nonNegative()],
+            'min_amount' => ['nullable', 'integer', MinorAmount::nonNegative()],
+            'max_amount' => ['nullable', 'integer', MinorAmount::nonNegative(), 'gte:min_amount'],
             'is_active' => ['nullable', 'boolean'],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('currency')) {
+            $this->merge(['currency' => strtoupper(trim((string) $this->input('currency')))]);
+        }
     }
 
     public function messages(): array

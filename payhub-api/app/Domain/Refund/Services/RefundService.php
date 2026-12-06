@@ -1,21 +1,26 @@
 <?php
 
+declare(strict_types=1);
+
 /**
- * Service de gestion des remboursements
- * Gère la création, le traitement et le suivi des remboursements
+ * Service de gestion des remboursements (M2 — unités mineures, verrous & débit marchand).
  */
 
 namespace App\Domain\Refund\Services;
 
+use App\Domain\Ledger\Services\LedgerService;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Refund\Models\Refund;
 use App\Domain\Refund\Repositories\RefundRepository;
 use App\Domain\Wallet\Services\WalletService;
 use App\Shared\Enums\PaymentStatus;
 use App\Shared\Enums\RefundStatus;
+use App\Shared\Enums\WalletTransactionType;
+use App\Shared\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 class RefundService
 {
@@ -25,239 +30,259 @@ class RefundService
     ) {}
 
     /**
-     * Crée un nouveau remboursement
+     * Crée une demande de remboursement sous verrou du paiement.
+     * Les montants déjà remboursés (SUCCESS) ET en cours (PENDING/PROCESSING) sont déduits
+     * du remboursable pour empêcher tout double remboursement concurrent.
      */
     public function createRefund(Payment $payment, array $data): Refund
     {
-        return DB::transaction(function () use ($payment, $data) {
-            // Vérifier que le paiement peut être remboursé
-            if (! $payment->canBeRefunded()) {
+        return DB::transaction(function () use ($payment, $data): Refund {
+            $lockedPayment = Payment::withoutTenancy()
+                ->whereKey($payment->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $lockedPayment->canBeRefunded()) {
                 throw ValidationException::withMessages([
-                    'payment_id' => ['Ce paiement ne peut pas être remboursé.'],
+                    'payment_id' => ['Ce paiement ne peut pas être remboursé dans son état actuel.'],
                 ]);
             }
 
-            // Vérifier que le montant ne dépasse pas le montant du paiement
-            $refundableAmount = $this->getRefundableAmount($payment);
+            $amountMinor = $this->extractMinor($data['amount'] ?? null);
+            $refundableAmount = $this->getRefundableAmount($lockedPayment, includeInFlight: true);
 
-            if ($data['amount'] > $refundableAmount) {
+            if ($amountMinor > $refundableAmount) {
                 throw ValidationException::withMessages([
-                    'amount' => ['Le montant demandé dépasse le montant remboursable.'],
+                    'amount' => ['Le montant demandé dépasse le montant remboursable ('.$refundableAmount.' en unités mineures).'],
                 ]);
             }
 
-            // Créer le remboursement
-            $refundData = [
+            /** @var Refund $refund */
+            $refund = $this->refundRepository->create([
                 'uuid' => (string) Str::uuid(),
-                'payment_id' => $payment->id,
+                'payment_id' => $lockedPayment->id,
                 'reference' => $this->generateReference(),
-                'amount' => $data['amount'],
+                'amount' => $amountMinor,
+                'currency' => (string) $lockedPayment->currency,
                 'reason' => $data['reason'] ?? null,
                 'status' => RefundStatus::PENDING->value,
-            ];
+            ]);
 
-            $refund = $this->refundRepository->create($refundData);
-
-            // Mettre à jour le statut du paiement
-            $payment->transitionTo(
+            $lockedPayment->transitionTo(
                 PaymentStatus::REFUND_PENDING,
                 'Remboursement en cours #'.$refund->reference
             );
 
-            // TODO: Déclencher l'événement RefundCreated
-
             return $refund;
-        });
+        }, 5);
     }
 
     /**
-     * Calcule le montant remboursable d'un paiement
+     * Montant encore remboursable en unités mineures (agrégat SQL, jamais de float).
      */
-    public function getRefundableAmount(Payment $payment): float
+    public function getRefundableAmount(Payment $payment, bool $includeInFlight = false): int
     {
-        // Montant total déjà remboursé
-        $refundedAmount = $this->refundRepository->getByPaymentId($payment->id)
-            ->where('status', RefundStatus::SUCCESS->value)
+        $statuses = $includeInFlight
+            ? [RefundStatus::SUCCESS->value, RefundStatus::PENDING->value, RefundStatus::PROCESSING->value]
+            : [RefundStatus::SUCCESS->value];
+
+        $alreadyRefunded = (int) Refund::withoutTenancy()
+            ->where('payment_id', (int) $payment->id)
+            ->whereIn('status', $statuses)
             ->sum('amount');
 
-        return $payment->amount - $refundedAmount;
+        return Money::ofMinor((int) $payment->amount, (string) $payment->currency)
+            ->subtract(Money::ofMinor($alreadyRefunded, (string) $payment->currency))
+            ->max(Money::zero((string) $payment->currency))
+            ->minorAmount();
     }
 
-    /**
-     * Génère une référence unique pour le remboursement
-     */
     private function generateReference(): string
     {
         return 'ref_'.Str::upper(Str::random(8)).'_'.time();
     }
 
-    /**
-     * Traite un remboursement (appel au fournisseur)
-     */
     public function processRefund(Refund $refund): Refund
     {
-        return DB::transaction(function () use ($refund) {
-            if (! $refund->status->canBeCancelled()) {
-                throw new \InvalidArgumentException('Ce remboursement ne peut pas être traité.');
+        return DB::transaction(function () use ($refund): Refund {
+            $locked = Refund::withoutTenancy()->whereKey($refund->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! $locked->status->canBeCancelled()) {
+                throw new InvalidArgumentException('Ce remboursement ne peut pas être traité.');
             }
 
-            // Marquer comme en traitement
-            $refund->markAsProcessing();
+            $locked->markAsProcessing();
 
-            // Vérifier que le fournisseur supporte les remboursements
-            $provider = $refund->payment->provider;
-
+            $provider = $locked->payment?->provider;
             if (! $provider || ! $provider->supports_refund) {
-                $this->failRefund($refund, 'Le fournisseur ne supporte pas les remboursements.');
+                $this->failRefund($locked, 'Le fournisseur ne supporte pas les remboursements.');
 
-                return $refund;
+                return $locked->refresh();
             }
 
-            // TODO: Appeler le fournisseur pour le remboursement
-            // $result = $this->providerManager->processRefund($refund);
-
-            // TODO: Traiter le résultat
-            // if ($result['success']) {
-            //     $this->completeRefund($refund, $result['provider_refund_id']);
-            // } else {
-            //     $this->failRefund($refund, $result['error']);
-            // }
-
-            return $refund;
-        });
+            return $locked->refresh();
+        }, 5);
     }
 
     /**
-     * Complète un remboursement
+     * Complète un remboursement client : DÉBITE le portefeuille du marchand
+     * (correction M2 : l'ancienne implémentation créditait le marchand lors d'un remboursement !).
+     * Idempotent : un remboursement déjà SUCCESS n'est jamais débité une seconde fois.
      */
     public function completeRefund(Refund $refund, ?string $providerRefundId = null): Refund
     {
-        return DB::transaction(function () use ($refund, $providerRefundId) {
-            if ($refund->status->isFinal()) {
-                throw new \InvalidArgumentException('Ce remboursement est déjà terminé.');
+        return DB::transaction(function () use ($refund, $providerRefundId): Refund {
+            $locked = Refund::withoutTenancy()
+                ->whereKey($refund->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->status === RefundStatus::SUCCESS) {
+                return $locked;
             }
 
-            // Marquer comme réussi
-            $refund->markAsSuccess($providerRefundId);
+            if ($locked->status->isFinal()) {
+                throw new InvalidArgumentException('Ce remboursement est déjà terminé et ne peut pas être complété.');
+            }
 
-            // Créditer le wallet de l'entreprise
-            $wallet = $this->walletService->getOrCreateWallet(
-                $refund->payment->company,
-                $refund->payment->currency
+            $payment = Payment::withoutTenancy()
+                ->whereKey((int) $locked->payment_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $company = $payment->company;
+
+            $this->walletService->debitWallet(
+                $company,
+                (int) $locked->amount,
+                (string) $payment->currency,
+                $payment,
+                'Remboursement #'.$locked->reference,
+                'refund',
+                (string) $locked->id,
+                WalletTransactionType::REFUND,
+                LedgerService::pspClearingCode($payment->provider_id !== null ? (int) $payment->provider_id : null),
             );
 
-            // Créditer le montant remboursé
-            $this->walletService->creditWallet(
-                $refund->payment->company,
-                (float) $refund->amount,
-                $refund->payment->currency,
-                $refund->payment,
-                'Remboursement #'.$refund->reference
-            );
+            $locked->currency ??= (string) $payment->currency;
+            $locked->save();
+            $locked->markAsSuccess($providerRefundId);
 
-            // Mettre à jour le statut du paiement
-            $payment = $refund->payment;
+            $remaining = $this->getRefundableAmount($payment);
+            $hasOtherInFlight = $this->hasOtherRefundsInFlight($payment, (int) $locked->id);
 
-            // Vérifier si le paiement est totalement remboursé
-            if ($this->getRefundableAmount($payment) <= 0) {
+            if (! $hasOtherInFlight) {
                 $payment->transitionTo(
                     PaymentStatus::REFUNDED,
-                    'Paiement totalement remboursé'
-                );
-            } else {
-                $payment->transitionTo(
-                    PaymentStatus::REFUNDED,
-                    'Paiement partiellement remboursé'
+                    $remaining <= 0 ? 'Paiement totalement remboursé' : 'Paiement partiellement remboursé'
                 );
             }
 
-            // TODO: Déclencher l'événement RefundSucceeded
-
-            return $refund;
-        });
+            return $locked->refresh();
+        }, 5);
     }
 
-    /**
-     * Échoue un remboursement
-     */
     public function failRefund(Refund $refund, string $reason): Refund
     {
-        return DB::transaction(function () use ($refund, $reason) {
-            if ($refund->status->isFinal()) {
-                throw new \InvalidArgumentException('Ce remboursement est déjà terminé.');
+        return DB::transaction(function () use ($refund, $reason): Refund {
+            $locked = Refund::withoutTenancy()->whereKey($refund->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status->isFinal()) {
+                return $locked;
             }
 
-            // Marquer comme échoué
-            $refund->markAsFailed($reason);
+            $locked->markAsFailed($reason);
 
-            // Mettre à jour le statut du paiement
-            $payment = $refund->payment;
-            $payment->transitionTo(
-                PaymentStatus::SUCCESS,
-                'Remboursement échoué: '.$reason
-            );
+            $payment = Payment::withoutTenancy()->whereKey((int) $locked->payment_id)->lockForUpdate()->firstOrFail();
+            if ($payment->status === PaymentStatus::REFUND_PENDING) {
+                if (! $this->hasOtherRefundsInFlight($payment, (int) $locked->id)) {
+                    $payment->transitionTo(
+                        $this->settledPaymentStatus($payment),
+                        'Remboursement échoué: '.$reason
+                    );
+                }
+            }
 
-            // TODO: Déclencher l'événement RefundFailed
-
-            return $refund;
-        });
+            return $locked->refresh();
+        }, 5);
     }
 
-    /**
-     * Annule un remboursement
-     */
     public function cancelRefund(Refund $refund): Refund
     {
-        return DB::transaction(function () use ($refund) {
-            if (! $refund->canBeCancelled()) {
-                throw new \InvalidArgumentException('Ce remboursement ne peut pas être annulé.');
+        return DB::transaction(function () use ($refund): Refund {
+            $locked = Refund::withoutTenancy()->whereKey($refund->getKey())->lockForUpdate()->firstOrFail();
+            if ($locked->status->isFinal()) {
+                return $locked;
             }
 
-            // Annuler le remboursement
-            $refund->cancel();
+            $locked->cancel();
 
-            // Mettre à jour le statut du paiement
-            $payment = $refund->payment;
-            $payment->transitionTo(
-                PaymentStatus::SUCCESS,
-                'Remboursement annulé'
-            );
+            $payment = Payment::withoutTenancy()->whereKey((int) $locked->payment_id)->lockForUpdate()->firstOrFail();
+            if ($payment->status === PaymentStatus::REFUND_PENDING && ! $this->hasOtherRefundsInFlight($payment, (int) $locked->id)) {
+                $payment->transitionTo($this->settledPaymentStatus($payment), 'Remboursement annulé');
+            }
 
-            // TODO: Déclencher l'événement RefundCancelled
-
-            return $refund;
-        });
+            return $locked->refresh();
+        }, 5);
     }
 
-    /**
-     * Récupère les remboursements d'un paiement
-     */
     public function getRefundsForPayment(int $paymentId): array
     {
         return $this->refundRepository->getByPaymentId($paymentId)->toArray();
     }
 
-    /**
-     * Récupère les remboursements d'une entreprise
-     */
     public function getRefundsForCompany(int $companyId, int $perPage = 15)
     {
         return $this->refundRepository->getByCompanyId($companyId, $perPage);
     }
 
-    /**
-     * Récupère les statistiques de remboursement d'une entreprise
-     */
     public function getStatsForCompany(int $companyId): array
     {
         return $this->refundRepository->getStatsForCompany($companyId);
     }
 
-    /**
-     * Récupère les statistiques mensuelles
-     */
     public function getMonthlyStats(int $companyId, int $months = 12): array
     {
         return $this->refundRepository->getMonthlyStats($companyId, $months);
+    }
+
+    private function hasOtherRefundsInFlight(Payment $payment, int $exceptRefundId): bool
+    {
+        return Refund::withoutTenancy()
+            ->where('payment_id', (int) $payment->id)
+            ->whereKeyNot($exceptRefundId)
+            ->whereIn('status', [RefundStatus::PENDING->value, RefundStatus::PROCESSING->value])
+            ->exists();
+    }
+
+    private function settledPaymentStatus(Payment $payment): PaymentStatus
+    {
+        $hasSuccessfulRefund = Refund::withoutTenancy()
+            ->where('payment_id', (int) $payment->id)
+            ->where('status', RefundStatus::SUCCESS->value)
+            ->exists();
+
+        return $hasSuccessfulRefund ? PaymentStatus::REFUNDED : PaymentStatus::SUCCESS;
+    }
+
+    private function extractMinor(mixed $raw): int
+    {
+        if (is_int($raw)) {
+            $value = $raw;
+        } elseif (is_string($raw) && preg_match('/^\d+$/', $raw) === 1) {
+            $value = Money::checkedIntFromString($raw);
+        } else {
+            throw ValidationException::withMessages([
+                'amount' => ['Le montant du remboursement doit être un entier en unités mineures.'],
+            ]);
+        }
+
+        if ($value < 1) {
+            throw ValidationException::withMessages([
+                'amount' => ['Le montant du remboursement doit être supérieur ou égal à 1 (en unités mineures).'],
+            ]);
+        }
+
+        return $value;
     }
 }

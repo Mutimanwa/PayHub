@@ -1,8 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 /**
- * Service principal du moteur de paiement
- * Gère la création, le traitement et le suivi des paiements
+ * Service principal du moteur de paiement (M2 — montants entiers & idempotence forte).
  */
 
 namespace App\Domain\Payment\Services;
@@ -14,11 +15,19 @@ use App\Domain\Provider\Services\CompanyProviderService;
 use App\Domain\Wallet\Services\WalletService;
 use App\Shared\Enums\PaymentEnvironment;
 use App\Shared\Enums\PaymentStatus;
+use App\Shared\Enums\WalletTransactionType;
+use App\Shared\Exceptions\IdempotencyConflictException;
+use App\Shared\Exceptions\UnbalancedLedgerException;
+use App\Shared\Support\Currency;
+use App\Shared\Support\IdempotencyHasher;
+use App\Shared\Support\Money;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class PaymentEngineService
 {
@@ -30,258 +39,435 @@ class PaymentEngineService
     ) {}
 
     /**
-     * Crée un nouveau paiement
+     * API historique : retourne le paiement (créé ou existant si même empreinte d'idempotence).
      */
     public function createPayment(array $data): Payment
     {
-        return DB::transaction(function () use ($data) {
-            // Vérifier l'entreprise
-            $company = Company::findOrFail($data['company_id']);
-
-            // Vérifier que l'entreprise peut traiter des paiements
-            if (! $company->canProcessPayments()) {
-                throw ValidationException::withMessages([
-                    'company_id' => ['L\'entreprise ne peut pas traiter des paiements actuellement.'],
-                ]);
-            }
-
-            // Vérifier l'idempotence
-            if (isset($data['idempotency_key'])) {
-                $existing = $this->paymentRepository->findByIdempotencyKey((int) $company->id, (string) $data['idempotency_key']);
-                if ($existing) {
-                    throw ValidationException::withMessages([
-                        'idempotency_key' => ['Un paiement avec cette clé d\'idempotence existe déjà.'],
-                    ]);
-                }
-            }
-
-            $environment = $data['environment'] ?? PaymentEnvironment::SANDBOX->value;
-            $apiKey = app(TenantContext::class)->apiKey();
-
-            if ($apiKey && $environment !== $apiKey->environment) {
-                throw ValidationException::withMessages([
-                    'environment' => ['L\'environnement du paiement doit correspondre à celui de la clé API.'],
-                ]);
-            }
-
-            // Déterminer le fournisseur dans le MÊME mode (sandbox / production) que la clé / demande.
-            $providerId = $data['provider_id'] ?? null;
-
-            if ($providerId) {
-                $companyProvider = $this->companyProviderService->getCompanyProvider($company, $providerId);
-                if (! $companyProvider || ! $companyProvider->isActive()) {
-                    throw ValidationException::withMessages([
-                        'provider_id' => ['Ce fournisseur n\'est pas disponible pour cette entreprise.'],
-                    ]);
-                }
-                if ($companyProvider->mode !== $environment) {
-                    throw ValidationException::withMessages([
-                        'provider_id' => ["Ce fournisseur est configuré en mode « {$companyProvider->mode} » et ne peut pas traiter un paiement « {$environment} »."],
-                    ]);
-                }
-            } else {
-                $companyProvider = $this->companyProviderService->getPreferredProvider($company, $environment);
-                if (! $companyProvider) {
-                    throw ValidationException::withMessages([
-                        'provider' => ["Aucun fournisseur actif configuré en mode « {$environment} » pour cette entreprise."],
-                    ]);
-                }
-                $data['provider_id'] = $companyProvider->provider_id;
-            }
-
-            // Calculer les frais
-            $fee = $this->feeCalculationService->calculateFee(
-                $data['amount'],
-                $company,
-                $companyProvider->provider
-            );
-
-            // Créer le paiement
-            $paymentData = [
-                'uuid' => (string) Str::uuid(),
-                'company_id' => $company->id,
-                'provider_id' => $data['provider_id'],
-                'payment_method_id' => $data['payment_method_id'] ?? null,
-                'reference' => $this->generateReference(),
-                'external_reference' => $data['external_reference'] ?? null,
-                'amount' => $data['amount'],
-                'fee' => $fee['total'],
-                'net_amount' => $data['amount'] - $fee['total'],
-                'currency' => $data['currency'] ?? $company->default_currency ?? 'EUR',
-                'environment' => $data['environment'] ?? 'sandbox',
-                'status' => PaymentStatus::CREATED->value,
-                'customer_name' => $data['customer_name'] ?? null,
-                'customer_email' => $data['customer_email'] ?? null,
-                'customer_phone' => $data['customer_phone'] ?? null,
-                'idempotency_key' => $data['idempotency_key'] ?? null,
-                'metadata' => $data['metadata'] ?? null,
-                'expires_at' => $data['expires_at'] ?? now()->addMinutes(30),
-                'redirect_url' => $data['redirect_url'] ?? null,
-                'callback_url' => $data['callback_url'] ?? null,
-                'user_agent' => request()->userAgent(),
-                'ip_address' => request()->ip(),
-            ];
-
-            try {
-                $payment = $this->paymentRepository->create($paymentData);
-            } catch (UniqueConstraintViolationException $e) {
-                if (! empty($paymentData['idempotency_key'])) {
-                    throw ValidationException::withMessages([
-                        'idempotency_key' => ['Un paiement avec cette clé d\'idempotence existe déjà.'],
-                    ]);
-                }
-
-                throw $e;
-            }
-
-            // Ajouter les articles si présents
-            if (isset($data['items']) && is_array($data['items'])) {
-                foreach ($data['items'] as $item) {
-                    $payment->items()->create($item);
-                }
-            }
-
-            // Ajouter les métadonnées si présentes
-            if (isset($data['metadata']) && is_array($data['metadata'])) {
-                foreach ($data['metadata'] as $key => $value) {
-                    $payment->metadataItems()->create([
-                        'key' => $key,
-                        'value' => is_array($value) ? json_encode($value) : $value,
-                    ]);
-                }
-            }
-
-            // Enregistrer l'historique
-            $payment->statusHistories()->create([
-                'old_status' => null,
-                'new_status' => PaymentStatus::CREATED->value,
-                'reason' => 'Paiement créé',
-            ]);
-
-            // Mettre à jour le statut du wallet (si paiement réussi)
-            // Le statut sera mis à jour lors de la confirmation
-
-            // TODO: Déclencher l'événement PaymentCreated
-
-            return $payment;
-        });
+        return $this->createPaymentResult($data)['payment'];
     }
 
     /**
-     * Génère une référence unique pour le paiement
+     * Crée un paiement ou rejoue le paiement existant pour (company_id, idempotency_key).
+     *
+     * Stratégie anti-deadlock InnoDB :
+     *  - la pré-lecture de la clé d'idempotence est faite HORS transaction (pas de gap-lock
+     *    FOR UPDATE sur une clé absente qui provoquerait un deadlock entre 2 inserts concurrents) ;
+     *  - UNIQUE(company_id, idempotency_key) sérialise les INSERT concurrents ;
+     *  - le perdant reçoit UniqueConstraintViolationException APRÈS le commit du gagnant,
+     *    annule proprement sa transaction, relit le gagnant hors transaction et compare le hash.
+     *
+     * @return array{payment: Payment, replayed: bool}
      */
+    public function createPaymentResult(array $data): array
+    {
+        $company = Company::withoutTenancy()->findOrFail((int) $data['company_id']);
+
+        if (! $company->canProcessPayments()) {
+            throw ValidationException::withMessages([
+                'company_id' => ['L\'entreprise ne peut pas traiter des paiements actuellement.'],
+            ]);
+        }
+
+        $idempotencyKey = isset($data['idempotency_key']) && trim((string) $data['idempotency_key']) !== ''
+            ? trim((string) $data['idempotency_key'])
+            : null;
+
+        // 1. Pré-lecture hors transaction : chemin nominal d'un rejeu HTTP.
+        if ($idempotencyKey !== null) {
+            $existing = $this->findByCompanyAndIdempotencyKey((int) $company->id, $idempotencyKey);
+            if ($existing !== null) {
+                $this->assertSameIdempotentPayload($existing, $this->canonicalPayload($data, $company, $existing));
+
+                return ['payment' => $existing, 'replayed' => true];
+            }
+        }
+
+        try {
+            $payment = DB::transaction(
+                fn (): Payment => $this->persistNewPayment($company, $data, $idempotencyKey),
+                5
+            );
+
+            return ['payment' => $payment, 'replayed' => false];
+        } catch (UniqueConstraintViolationException $e) {
+            if ($idempotencyKey === null) {
+                throw $e;
+            }
+
+            // 2. Course perdue : relire le paiement committé par la requête gagnante.
+            $existing = $this->findByCompanyAndIdempotencyKey((int) $company->id, $idempotencyKey);
+            if ($existing === null) {
+                // La violation ne concernait pas la clé d'idempotence (ex. collision de référence).
+                throw $e;
+            }
+
+            $this->assertSameIdempotentPayload($existing, $this->canonicalPayload($data, $company, $existing));
+
+            return ['payment' => $existing, 'replayed' => true];
+        }
+    }
+
+    private function persistNewPayment(Company $company, array $data, ?string $idempotencyKey): Payment
+    {
+        $amountMinor = $this->extractMinorAmount($data['amount'] ?? null);
+        $currency = Currency::normalize((string) ($data['currency'] ?? $company->default_currency ?? 'EUR'));
+        $environment = (string) ($data['environment'] ?? PaymentEnvironment::SANDBOX->value);
+        $apiKey = app(TenantContext::class)->apiKey();
+
+        if ($apiKey && $environment !== $apiKey->environment) {
+            throw ValidationException::withMessages([
+                'environment' => ['L\'environnement du paiement doit correspondre à celui de la clé API.'],
+            ]);
+        }
+
+        $companyProvider = $this->resolveCompanyProvider($company, $environment, $data['provider_id'] ?? null);
+        $data['provider_id'] = $companyProvider->provider_id;
+        $data['currency'] = $currency;
+        $data['environment'] = $environment;
+        $data['amount'] = $amountMinor;
+
+        $gross = Money::ofMinor($amountMinor, $currency);
+        $fee = $this->feeCalculationService->calculateFee(
+            $gross,
+            $company,
+            $companyProvider->provider,
+            $currency
+        );
+        $feeMoney = Money::ofMinor($fee['total'], $currency);
+        $netMoney = $gross->subtract($feeMoney);
+
+        $requestHash = $idempotencyKey !== null
+            ? IdempotencyHasher::hash($this->canonicalPayload($data, $company))
+            : null;
+
+        /** @var Payment $payment */
+        $payment = $this->paymentRepository->create([
+            'uuid' => (string) Str::uuid(),
+            'company_id' => $company->id,
+            'provider_id' => $data['provider_id'],
+            'payment_method_id' => $data['payment_method_id'] ?? null,
+            'reference' => $this->generateReference(),
+            'external_reference' => $data['external_reference'] ?? null,
+            'amount' => $gross->minorAmount(),
+            'fee' => $feeMoney->minorAmount(),
+            'net_amount' => $netMoney->minorAmount(),
+            'currency' => $currency,
+            'environment' => $environment,
+            'status' => PaymentStatus::CREATED->value,
+            'customer_name' => $data['customer_name'] ?? null,
+            'customer_email' => $data['customer_email'] ?? null,
+            'customer_phone' => $data['customer_phone'] ?? null,
+            'idempotency_key' => $idempotencyKey,
+            'idempotency_request_hash' => $requestHash,
+            'metadata' => $data['metadata'] ?? null,
+            'expires_at' => $data['expires_at'] ?? now()->addMinutes(30),
+            'redirect_url' => $data['redirect_url'] ?? null,
+            'callback_url' => $data['callback_url'] ?? null,
+            'user_agent' => request()?->userAgent(),
+            'ip_address' => request()?->ip(),
+        ]);
+
+        if (isset($data['items']) && is_array($data['items'])) {
+            foreach ($data['items'] as $item) {
+                $payment->items()->create([
+                    'name' => $item['name'] ?? null,
+                    'quantity' => (int) ($item['quantity'] ?? 1),
+                    'unit_price' => $this->extractMinorAmount($item['unit_price'] ?? 0, allowZero: true),
+                ]);
+            }
+        }
+
+        if (isset($data['metadata']) && is_array($data['metadata'])) {
+            foreach ($data['metadata'] as $key => $value) {
+                $payment->metadataItems()->create([
+                    'key' => (string) $key,
+                    'value' => is_array($value) ? json_encode($value) : (string) $value,
+                ]);
+            }
+        }
+
+        $payment->statusHistories()->create([
+            'old_status' => null,
+            'new_status' => PaymentStatus::CREATED->value,
+            'reason' => 'Paiement créé',
+        ]);
+
+        return $payment;
+    }
+
+    private function resolveCompanyProvider(Company $company, string $environment, mixed $providerId)
+    {
+        if ($providerId !== null) {
+            $companyProvider = $this->companyProviderService->getCompanyProvider($company, (int) $providerId);
+            if (! $companyProvider || ! $companyProvider->isActive()) {
+                throw ValidationException::withMessages([
+                    'provider_id' => ['Ce fournisseur n\'est pas disponible pour cette entreprise.'],
+                ]);
+            }
+
+            if ($companyProvider->mode !== $environment) {
+                throw ValidationException::withMessages([
+                    'provider_id' => ["Ce fournisseur est configuré en mode « {$companyProvider->mode} » et ne peut pas traiter un paiement « {$environment} »."],
+                ]);
+            }
+
+            return $companyProvider;
+        }
+
+        $companyProvider = $this->companyProviderService->getPreferredProvider($company, $environment);
+        if (! $companyProvider) {
+            throw ValidationException::withMessages([
+                'provider' => ["Aucun fournisseur actif configuré en mode « {$environment} » pour cette entreprise."],
+            ]);
+        }
+
+        return $companyProvider;
+    }
+
+    /**
+     * Charge utile métier normalisée utilisée pour l'empreinte SHA-256.
+     * En cas de rejeu sur un paiement existant, la devise / l'environnement / le PSP par défaut
+     * absents de la nouvelle requête sont résolus depuis le paiement initial.
+     *
+     * @return array<string, mixed>
+     */
+    private function canonicalPayload(array $data, Company $company, ?Payment $existing = null): array
+    {
+        $amount = isset($data['amount']) && (is_int($data['amount']) || (is_string($data['amount']) && preg_match('/^\d+$/', $data['amount']) === 1))
+            ? (int) $data['amount']
+            : $data['amount'] ?? null;
+
+        $items = null;
+        if (isset($data['items']) && is_array($data['items'])) {
+            $items = array_map(fn ($item): array => is_array($item) ? [
+                'name' => $item['name'] ?? null,
+                'quantity' => isset($item['quantity']) ? (int) $item['quantity'] : 1,
+                'unit_price' => isset($item['unit_price']) && (is_int($item['unit_price']) || (is_string($item['unit_price']) && preg_match('/^\d+$/', $item['unit_price']) === 1))
+                    ? (int) $item['unit_price']
+                    : ($item['unit_price'] ?? null),
+            ] : $item, $data['items']);
+        }
+
+        return [
+            'amount' => $amount,
+            'currency' => Currency::normalize((string) ($data['currency'] ?? $existing->currency ?? $company->default_currency ?? 'EUR')),
+            'environment' => (string) ($data['environment'] ?? ($existing->environment->value ?? PaymentEnvironment::SANDBOX->value)),
+            'provider_id' => isset($data['provider_id']) ? (int) $data['provider_id'] : ($existing->provider_id ?? null),
+            'payment_method_id' => isset($data['payment_method_id']) ? (int) $data['payment_method_id'] : null,
+            'external_reference' => $data['external_reference'] ?? null,
+            'customer_name' => $data['customer_name'] ?? null,
+            'customer_email' => isset($data['customer_email']) && $data['customer_email'] !== ''
+                ? strtolower(trim((string) $data['customer_email']))
+                : null,
+            'customer_phone' => $data['customer_phone'] ?? null,
+            'redirect_url' => $data['redirect_url'] ?? null,
+            'callback_url' => $data['callback_url'] ?? null,
+            'items' => $items,
+            'metadata' => $data['metadata'] ?? null,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $incomingCanonical
+     */
+    private function assertSameIdempotentPayload(Payment $existing, array $incomingCanonical): void
+    {
+        // Harmonise les valeurs résolues côté serveur (PSP par défaut) avec l'enregistrement initial.
+        if (! isset($incomingCanonical['provider_id'])) {
+            $incomingCanonical['provider_id'] = $existing->provider_id !== null ? (int) $existing->provider_id : null;
+        }
+
+        $incomingHash = IdempotencyHasher::hash($incomingCanonical);
+        $storedHash = $existing->idempotency_request_hash;
+
+        if ($storedHash === null || ! hash_equals((string) $storedHash, $incomingHash)) {
+            throw new IdempotencyConflictException;
+        }
+    }
+
+    private function findByCompanyAndIdempotencyKey(int $companyId, string $key): ?Payment
+    {
+        return Payment::withoutTenancy()
+            ->where('company_id', $companyId)
+            ->where('idempotency_key', $key)
+            ->first();
+    }
+
+    private function extractMinorAmount(mixed $raw, bool $allowZero = false): int
+    {
+        if (is_int($raw)) {
+            $value = $raw;
+        } elseif (is_string($raw) && preg_match('/^-?\d+$/', $raw) === 1) {
+            $value = Money::checkedIntFromString($raw);
+        } else {
+            throw ValidationException::withMessages([
+                'amount' => ['Le montant doit être un entier en unités mineures (flottants interdits).'],
+            ]);
+        }
+
+        $min = $allowZero ? 0 : 1;
+        if ($value < $min) {
+            throw ValidationException::withMessages([
+                'amount' => [sprintf('Le montant doit être supérieur ou égal à %d (en unités mineures).', $min)],
+            ]);
+        }
+
+        return $value;
+    }
+
     private function generateReference(): string
     {
         return 'pay_'.Str::upper(Str::random(8)).'_'.time();
     }
 
     /**
-     * Traite un paiement (appel au fournisseur)
+     * Passe le paiement en traitement (sans appel réseau dans une transaction — M3).
      */
     public function processPayment(Payment $payment): Payment
     {
-        return DB::transaction(function () use ($payment) {
-            // Vérifier que le paiement peut être traité
-            if (! $payment->status->canTransitionTo(PaymentStatus::PROCESSING)) {
-                throw new \InvalidArgumentException('Le paiement ne peut pas être traité actuellement.');
+        return DB::transaction(function () use ($payment): Payment {
+            $locked = Payment::withoutTenancy()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! $locked->status->canTransitionTo(PaymentStatus::PROCESSING)) {
+                throw new InvalidArgumentException('Le paiement ne peut pas être traité actuellement.');
             }
 
-            // Mettre à jour le statut
-            $payment->transitionTo(PaymentStatus::PROCESSING, 'Traitement en cours');
+            $locked->transitionTo(PaymentStatus::PROCESSING, 'Traitement en cours');
 
-            // TODO: Appeler le fournisseur de paiement
-            // $result = $this->providerManager->processPayment($payment);
-
-            // TODO: Traiter le résultat
-            // if ($result['success']) {
-            //     $this->confirmPayment($payment, $result);
-            // } else {
-            //     $this->failPayment($payment, $result['error']);
-            // }
-
-            return $payment;
-        });
+            return $locked->refresh();
+        }, 5);
     }
 
     /**
-     * Confirme un paiement (webhook ou callback)
+     * Confirme un paiement de manière idempotente (verrou SELECT ... FOR UPDATE).
+     *
+     * - Déjà SUCCESS avec le même provider_transaction_id (ou sans nouvel identifiant) :
+     *   retourne le paiement SANS re-créditer le wallet ni le ledger.
+     * - Déjà SUCCESS avec un provider_transaction_id différent : 409 Conflict (double capture PSP).
+     * - Sinon : transition SUCCESS + crédit wallet + écriture partie double dans UNE transaction.
      */
-    public function confirmPayment(Payment $payment, array $data): Payment
+    public function confirmPayment(Payment $payment, array $data = []): Payment
     {
-        return DB::transaction(function () use ($payment, $data) {
-            // Vérifier que le paiement est dans un état valide
-            if (! $payment->status->canTransitionTo(PaymentStatus::SUCCESS)) {
-                throw new \InvalidArgumentException('Le paiement ne peut pas être confirmé.');
+        return DB::transaction(function () use ($payment, $data): Payment {
+            $locked = Payment::withoutTenancy()
+                ->whereKey($payment->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $incomingTxnId = isset($data['provider_transaction_id']) && $data['provider_transaction_id'] !== ''
+                ? (string) $data['provider_transaction_id']
+                : null;
+
+            // Tout paiement en refund_pending / refunded est déjà passé par SUCCESS (déjà crédité).
+            if (in_array($locked->status, [PaymentStatus::SUCCESS, PaymentStatus::REFUND_PENDING, PaymentStatus::REFUNDED], true)) {
+                if (
+                    $incomingTxnId !== null
+                    && $locked->provider_transaction_id !== null
+                    && ! hash_equals((string) $locked->provider_transaction_id, $incomingTxnId)
+                ) {
+                    throw new ConflictHttpException(sprintf(
+                        'Le paiement %s est déjà confirmé avec la transaction PSP « %s » (conflit avec « %s »).',
+                        $locked->reference,
+                        (string) $locked->provider_transaction_id,
+                        $incomingTxnId
+                    ));
+                }
+
+                if ($incomingTxnId !== null && $locked->provider_transaction_id === null) {
+                    $locked->provider_transaction_id = $incomingTxnId;
+                    $locked->save();
+                }
+
+                return $locked;
             }
 
-            // Mettre à jour la transaction du fournisseur
-            if (isset($data['provider_transaction_id'])) {
-                $payment->provider_transaction_id = $data['provider_transaction_id'];
+            if (! $locked->status->canTransitionTo(PaymentStatus::SUCCESS)) {
+                throw new InvalidArgumentException('Le paiement ne peut pas être confirmé depuis son statut actuel.');
             }
 
-            // Mettre à jour le statut
-            $payment->transitionTo(PaymentStatus::SUCCESS, 'Paiement confirmé par le fournisseur');
+            if (bccomp((string) $locked->amount, bcadd((string) $locked->net_amount, (string) $locked->fee, 0), 0) !== 0) {
+                throw new UnbalancedLedgerException(sprintf(
+                    'Paiement %s incohérent : amount (%d) != net_amount (%d) + fee (%d).',
+                    $locked->reference,
+                    (int) $locked->amount,
+                    (int) $locked->net_amount,
+                    (int) $locked->fee
+                ));
+            }
 
-            // Mettre à jour le wallet
+            if ($incomingTxnId !== null) {
+                $locked->provider_transaction_id = $incomingTxnId;
+            }
+
+            if (isset($data['processing_time_ms'])) {
+                $locked->processing_time_ms = (int) $data['processing_time_ms'];
+            }
+
+            $locked->save();
+            $locked->transitionTo(PaymentStatus::SUCCESS, (string) ($data['reason'] ?? 'Paiement confirmé par le fournisseur'));
+
+            /** @var Company $company */
+            $company = Company::withoutTenancy()->findOrFail((int) $locked->company_id);
+
             $this->walletService->creditWallet(
-                $payment->company,
-                (float) $payment->net_amount,
-                $payment->currency,
-                $payment,
-                'Paiement #'.$payment->reference
+                $company,
+                (int) $locked->net_amount,
+                (string) $locked->currency,
+                $locked,
+                'Paiement #'.$locked->reference,
+                'payment',
+                (string) $locked->id,
+                WalletTransactionType::CREDIT,
             );
 
-            // TODO: Déclencher l'événement PaymentSucceeded
-
-            return $payment;
-        });
+            return $locked->refresh();
+        }, 5);
     }
 
-    /**
-     * Échoue un paiement
-     */
     public function failPayment(Payment $payment, string $reason): Payment
     {
-        return DB::transaction(function () use ($payment, $reason) {
-            if (! $payment->status->canTransitionTo(PaymentStatus::FAILED)) {
-                throw new \InvalidArgumentException('Le paiement ne peut pas être marqué comme échoué.');
+        return DB::transaction(function () use ($payment, $reason): Payment {
+            $locked = Payment::withoutTenancy()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === PaymentStatus::FAILED || $locked->isFinal() || $locked->status === PaymentStatus::REFUND_PENDING) {
+                // Un événement d'échec tardif ne doit jamais écraser un paiement déjà réglé/final.
+                return $locked;
             }
 
-            $payment->transitionTo(PaymentStatus::FAILED, $reason);
+            if (! $locked->status->canTransitionTo(PaymentStatus::FAILED)) {
+                throw new InvalidArgumentException('Le paiement ne peut pas être marqué comme échoué.');
+            }
 
-            // TODO: Déclencher l'événement PaymentFailed
+            $locked->transitionTo(PaymentStatus::FAILED, $reason);
 
-            return $payment;
-        });
+            return $locked->refresh();
+        }, 5);
     }
 
-    /**
-     * Annule un paiement
-     */
     public function cancelPayment(Payment $payment, ?string $reason = null): Payment
     {
-        return DB::transaction(function () use ($payment, $reason) {
-            if (! $payment->canBeCancelled()) {
-                throw new \InvalidArgumentException('Ce paiement ne peut pas être annulé.');
+        return DB::transaction(function () use ($payment, $reason): Payment {
+            $locked = Payment::withoutTenancy()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === PaymentStatus::CANCELLED) {
+                return $locked;
             }
 
-            // Appeler le fournisseur pour annuler le paiement
-            // TODO: $this->providerManager->cancelPayment($payment);
+            if (! $locked->canBeCancelled()) {
+                throw new InvalidArgumentException('Ce paiement ne peut pas être annulé.');
+            }
 
-            $payment->transitionTo(PaymentStatus::CANCELLED, $reason ?? 'Annulé par l\'utilisateur');
+            $locked->transitionTo(PaymentStatus::CANCELLED, $reason ?? 'Annulé par l\'utilisateur');
 
-            // TODO: Déclencher l'événement PaymentCancelled
-
-            return $payment;
-        });
+            return $locked->refresh();
+        }, 5);
     }
 
     /**
-     * Récupère le statut d'un paiement
+     * @return array<string, mixed>
      */
     public function getPaymentStatus(Payment $payment): array
     {
-        // Si le paiement est dans un état final, retourner le statut
         if ($payment->isFinal()) {
             return [
                 'status' => $payment->status->value,
@@ -291,14 +477,16 @@ class PaymentEngineService
             ];
         }
 
-        // Vérifier si le paiement a expiré
         if ($payment->expires_at && $payment->expires_at->isPast()) {
-            $payment->transitionTo(PaymentStatus::EXPIRED, 'Délai de paiement expiré');
-            $payment->refresh();
-        }
+            $payment = DB::transaction(function () use ($payment): Payment {
+                $locked = Payment::withoutTenancy()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
+                if (! $locked->isFinal() && $locked->expires_at && $locked->expires_at->isPast()) {
+                    $locked->transitionTo(PaymentStatus::EXPIRED, 'Délai de paiement expiré');
+                }
 
-        // TODO: Vérifier le statut auprès du fournisseur
-        // $providerStatus = $this->providerManager->checkStatus($payment);
+                return $locked->refresh();
+            }, 3);
+        }
 
         return [
             'status' => $payment->status->value,
@@ -308,12 +496,6 @@ class PaymentEngineService
         ];
     }
 
-    /**
-     * Récupère un paiement par son identifiant interne
-     */
-    /**
-     * Statistiques de paiement agrégées pour une entreprise.
-     */
     public function getStatsForCompany(int $companyId): array
     {
         return $this->paymentRepository->getStatsForCompany($companyId);
@@ -324,39 +506,28 @@ class PaymentEngineService
         return $this->paymentRepository->findById($id);
     }
 
-    /**
-     * Recherche des paiements
-     */
-    public function searchPayments(int $companyId, array $filters, int $perPage = 15)
+    public function searchPayments(?int $companyId, array $filters, int $perPage = 15)
     {
-        $query = Payment::forCompany($companyId)->with(['provider', 'paymentMethod']);
+        $query = Payment::withoutTenancy()
+            ->when($companyId !== null, fn ($q) => $q->forCompany($companyId))
+            ->with(['provider', 'paymentMethod']);
 
         if (isset($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
-        if (isset($filters['reference'])) {
-            $query->where('reference', 'LIKE', "%{$filters['reference']}%");
-        }
-
-        if (isset($filters['external_reference'])) {
-            $query->where('external_reference', 'LIKE', "%{$filters['external_reference']}%");
-        }
-
-        if (isset($filters['customer_email'])) {
-            $query->where('customer_email', 'LIKE', "%{$filters['customer_email']}%");
-        }
-
-        if (isset($filters['customer_name'])) {
-            $query->where('customer_name', 'LIKE', "%{$filters['customer_name']}%");
+        foreach (['reference', 'external_reference', 'customer_email', 'customer_name'] as $field) {
+            if (isset($filters[$field])) {
+                $query->where($field, 'LIKE', '%'.$filters[$field].'%');
+            }
         }
 
         if (isset($filters['amount_min'])) {
-            $query->where('amount', '>=', $filters['amount_min']);
+            $query->where('amount', '>=', (int) $filters['amount_min']);
         }
 
         if (isset($filters['amount_max'])) {
-            $query->where('amount', '<=', $filters['amount_max']);
+            $query->where('amount', '<=', (int) $filters['amount_max']);
         }
 
         if (isset($filters['date_from'])) {
@@ -371,6 +542,6 @@ class PaymentEngineService
             $query->where('provider_id', $filters['provider_id']);
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage);
+        return $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage);
     }
 }

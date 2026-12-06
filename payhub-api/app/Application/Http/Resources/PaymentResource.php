@@ -7,6 +7,7 @@
 namespace App\Application\Http\Resources;
 
 use App\Domain\Payment\Models\Payment;
+use App\Shared\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,10 +23,13 @@ class PaymentResource extends JsonResource
             'uuid' => $this->uuid,
             'reference' => $this->reference,
             'external_reference' => $this->external_reference,
-            'amount' => (float) $this->amount,
-            'fee' => (float) $this->fee,
-            'net_amount' => (float) $this->net_amount,
+            'amount' => (int) $this->amount,
+            'fee' => (int) $this->fee,
+            'net_amount' => (int) $this->net_amount,
             'currency' => $this->currency,
+            'amount_formatted' => Money::ofMinor((int) $this->amount, (string) $this->currency)->format(),
+            'fee_formatted' => Money::ofMinor((int) $this->fee, (string) $this->currency)->format(),
+            'net_amount_formatted' => Money::ofMinor((int) $this->net_amount, (string) $this->currency)->format(),
             'status' => $this->status,
             'status_label' => $this->status_label,
             'is_final' => $this->isFinal(),
@@ -53,11 +57,11 @@ class PaymentResource extends JsonResource
                 ];
             }),
             'items' => $this->whenLoaded('items', function () {
+                $this->items->each->setRelation('payment', $this->resource);
+
                 return PaymentItemResource::collection($this->items);
             }),
-            'metadata' => $this->whenLoaded('metadataItems', function () {
-                return $this->metadataItems->pluck('value', 'key');
-            }),
+            'metadata' => $this->metadata,
             'provider_transaction_id' => $this->provider_transaction_id,
             'redirect_url' => $this->redirect_url,
             'callback_url' => $this->callback_url,

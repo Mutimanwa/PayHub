@@ -7,6 +7,7 @@
 namespace App\Application\Http\Resources;
 
 use App\Domain\Subscription\Models\Subscription;
+use App\Shared\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,8 +23,9 @@ class SubscriptionResource extends JsonResource
             'customer_id' => $this->customer_id,
             'plan_id' => $this->plan_id,
             'plan_name' => $this->plan_name,
-            'amount' => (float) $this->amount,
+            'amount' => (int) $this->amount,
             'currency' => $this->currency,
+            'amount_formatted' => Money::ofMinor((int) $this->amount, (string) $this->currency)->format(),
             'interval' => $this->interval,
             'interval_label' => $this->interval_label,
             'interval_count' => $this->interval_count,

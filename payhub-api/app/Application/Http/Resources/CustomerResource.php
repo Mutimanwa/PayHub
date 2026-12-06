@@ -35,7 +35,8 @@ class CustomerResource extends JsonResource
             'stats' => $this->whenLoaded('stats', function () {
                 return [
                     'total_payments' => $this->total_payments,
-                    'total_spent' => (float) $this->total_spent,
+                    'total_spent' => $this->total_spent,
+                    'total_spent_by_currency' => $this->total_spent_by_currency,
                     'last_payment' => $this->last_payment,
                 ];
             }),

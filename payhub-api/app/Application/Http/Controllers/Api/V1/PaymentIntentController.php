@@ -7,6 +7,7 @@
 namespace App\Application\Http\Controllers\Api\V1;
 
 use App\Application\Http\Controllers\Controller;
+use App\Application\Http\Resources\PaymentIntentResource;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\PaymentIntent\Models\PaymentIntent;
 use App\Domain\PaymentIntent\Services\PaymentIntentService;
@@ -35,18 +36,12 @@ class PaymentIntentController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $intents->map(function ($intent) {
-                return [
-                    'id' => $intent->id,
-                    'uuid' => $intent->uuid,
-                    'amount' => $intent->amount,
-                    'currency' => $intent->currency,
-                    'status' => $intent->status_label,
-                    'is_valid' => $intent->isValid(),
+            'data' => $intents->map(function (PaymentIntent $intent) use ($request) {
+                $data = (new PaymentIntentResource($intent))->resolve($request);
+
+                return $data + [
                     'provider' => $intent->provider?->name,
                     'payment_reference' => $intent->payment?->reference,
-                    'created_at' => $intent->created_at,
-                    'expires_at' => $intent->expires_at,
                 ];
             }),
             'meta' => [
@@ -73,14 +68,7 @@ class PaymentIntentController extends Controller
             'success' => true,
             'message' => 'Intention de paiement créée avec succès.',
             'data' => [
-                'intent' => [
-                    'id' => $intent->id,
-                    'uuid' => $intent->uuid,
-                    'amount' => $intent->amount,
-                    'currency' => $intent->currency,
-                    'status' => $intent->status_label,
-                    'expires_at' => $intent->expires_at,
-                ],
+                'intent' => (new PaymentIntentResource($intent))->resolve($request),
                 'client_secret' => $intent->client_secret,
             ],
         ], 201);
@@ -101,24 +89,13 @@ class PaymentIntentController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => [
-                'id' => $intent->id,
-                'uuid' => $intent->uuid,
-                'amount' => $intent->amount,
-                'currency' => $intent->currency,
-                'status' => $intent->status_label,
-                'is_valid' => $intent->isValid(),
-                'payment_method_types' => $intent->payment_method_types,
+            'data' => (new PaymentIntentResource($intent))->resolve(request()) + [
                 'provider' => $intent->provider?->name,
                 'payment' => $intent->payment ? [
                     'id' => $intent->payment->id,
                     'reference' => $intent->payment->reference,
                     'status' => $intent->payment->status_label,
                 ] : null,
-                'metadata' => $intent->metadata,
-                'created_at' => $intent->created_at,
-                'expires_at' => $intent->expires_at,
-                'confirmed_at' => $intent->confirmed_at,
             ],
         ]);
     }

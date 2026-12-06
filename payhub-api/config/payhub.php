@@ -20,9 +20,12 @@ return [
     |--------------------------------------------------------------------------
     */
     'fees' => [
-        'default_percentage' => (float) env('GATEWAY_DEFAULT_FEE_PERCENTAGE', 2.5),
-        'default_fixed' => (float) env('GATEWAY_DEFAULT_FEE_FIXED', 0.30),
-        'default_currency' => env('GATEWAY_DEFAULT_CURRENCY', 'USD'),
+        'default_percentage' => env('GATEWAY_DEFAULT_FEE_PERCENTAGE', '2.5'),
+        // Frais fixes par défaut en UNITÉS MINEURES par devise (30 = 0,30 USD/EUR ; 0 BIF).
+        'default_fixed_minor' => [
+            'BIF' => (int) env('GATEWAY_DEFAULT_FEE_FIXED_BIF_MINOR', 0),
+            'default' => (int) env('GATEWAY_DEFAULT_FEE_FIXED_MINOR', 30),
+        ],
     ],
 
     /*

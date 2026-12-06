@@ -14,6 +14,7 @@ use App\Domain\PaymentIntent\Repositories\PaymentIntentRepository;
 use App\Domain\Provider\Services\CompanyProviderService;
 use App\Shared\Enums\PaymentIntentStatus;
 use App\Shared\Enums\PaymentStatus;
+use App\Shared\Rules\MinorAmount;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -91,8 +92,8 @@ class PaymentIntentService
     private function validateIntentData(array $data): array
     {
         $rules = [
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'currency' => ['nullable', 'string', 'size:3'],
+            'amount' => ['required', 'integer', MinorAmount::positive()],
+            'currency' => ['nullable', 'string', 'regex:/^[A-Z]{3}$/'],
             'provider_id' => ['nullable', 'integer', 'exists:providers,id'],
             'payment_method_types' => ['nullable', 'array'],
             'payment_method_types.*' => ['string'],

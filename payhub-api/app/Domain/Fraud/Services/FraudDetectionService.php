@@ -129,7 +129,8 @@ class FraudDetectionService
         // Ajuster selon le type de condition
         switch ($rule->condition_type->value) {
             case 'amount_threshold':
-                $baseScore = min(1, ($data['amount'] / ($rule->condition_value['threshold'] ?? 1000)));
+                $thresholdMinor = max(1, (int) ($rule->condition_value['threshold'] ?? 1000));
+                $baseScore = min(1, ((int) $data['amount'] / $thresholdMinor));
                 break;
             case 'high_velocity':
                 $baseScore = min(1, ($data['velocity'] / ($rule->condition_value['threshold'] ?? 10)));

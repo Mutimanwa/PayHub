@@ -9,13 +9,16 @@ namespace App\Domain\Webhook\Services;
 
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
+use App\Domain\Payment\Services\PaymentEngineService;
 use App\Domain\Provider\Models\Provider;
+use App\Domain\Refund\Models\Refund;
+use App\Domain\Refund\Services\RefundService;
 use App\Domain\Webhook\Models\MerchantWebhookDelivery;
 use App\Domain\Webhook\Models\MerchantWebhookEndpoint;
 use App\Domain\Webhook\Models\ProviderWebhook;
 use App\Domain\Webhook\Models\WebhookEvent;
 use App\Domain\Webhook\Repositories\WebhookRepository;
-use App\Shared\Enums\PaymentStatus;
+use App\Shared\Enums\RefundStatus;
 use App\Shared\Enums\WebhookStatus;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -335,7 +338,12 @@ class WebhookService
             return;
         }
 
-        $payment = Payment::findOrFail($webhook->payment_id);
+        $payment = Payment::withoutTenancy()->findOrFail($webhook->payment_id);
+
+        if ($webhook->company_id !== null && (int) $payment->company_id !== (int) $webhook->company_id) {
+            throw new \RuntimeException('Incohérence de tenant : le paiement ciblé n\'appartient pas à l\'entreprise du webhook.');
+        }
+
         $payload = $webhook->payload ?? [];
 
         switch ($webhook->event) {
@@ -393,19 +401,18 @@ class WebhookService
      */
     private function handlePaymentSucceeded(Payment $payment, array $payload): void
     {
-        // Mettre à jour le statut du paiement
-        if ($payment->status->canTransitionTo(PaymentStatus::SUCCESS)) {
-            $transactionId = $payload['transaction_id']
-                ?? $payload['payload']['transaction_id']
-                ?? $payload['data']['object']['payment_intent']
-                ?? $payload['data']['object']['id']
-                ?? null;
-            $payment->provider_transaction_id = is_string($transactionId) ? $transactionId : $payment->provider_transaction_id;
-            $payment->transitionTo(PaymentStatus::SUCCESS, 'Confirmé par le fournisseur');
-        }
+        $transactionId = $payload['transaction_id']
+            ?? $payload['payload']['transaction_id']
+            ?? $payload['data']['object']['payment_intent']
+            ?? $payload['data']['object']['id']
+            ?? null;
 
-        // Mettre à jour le wallet
-        // TODO: Créditer le wallet
+        // Délègue à PaymentEngineService::confirmPayment (verrou lockForUpdate + crédit wallet
+        // + écriture partie double atomique + idempotence stricte sur provider_transaction_id).
+        app(PaymentEngineService::class)->confirmPayment($payment, [
+            'provider_transaction_id' => is_string($transactionId) ? $transactionId : null,
+            'reason' => 'Confirmé par webhook fournisseur',
+        ]);
     }
 
     /**
@@ -413,12 +420,11 @@ class WebhookService
      */
     private function handlePaymentFailed(Payment $payment, array $payload): void
     {
-        if ($payment->status->canTransitionTo(PaymentStatus::FAILED)) {
-            $payment->transitionTo(
-                PaymentStatus::FAILED,
-                $payload['error_message'] ?? 'Échec du paiement'
-            );
-        }
+        $reason = $payload['error_message']
+            ?? $payload['payload']['error_message']
+            ?? 'Échec du paiement';
+
+        app(PaymentEngineService::class)->failPayment($payment, is_string($reason) ? $reason : 'Échec du paiement');
     }
 
     /**
@@ -426,12 +432,57 @@ class WebhookService
      */
     private function handlePaymentRefunded(Payment $payment, array $payload): void
     {
-        if ($payment->status->canTransitionTo(PaymentStatus::REFUNDED)) {
-            $payment->transitionTo(
-                PaymentStatus::REFUNDED,
-                'Remboursement effectué par le fournisseur'
-            );
+        $refundService = app(RefundService::class);
+
+        $providerRefundId = $payload['refund_id']
+            ?? $payload['data']['object']['refund_id']
+            ?? $payload['data']['object']['id']
+            ?? null;
+
+        // 1. Remboursement initié sur PayHub en attente de confirmation PSP → le solder (débite le wallet).
+        $inFlight = Refund::withoutTenancy()
+            ->where('payment_id', (int) $payment->id)
+            ->whereIn('status', [RefundStatus::PENDING->value, RefundStatus::PROCESSING->value])
+            ->orderBy('id')
+            ->get();
+
+        if ($inFlight->isNotEmpty()) {
+            foreach ($inFlight as $refund) {
+                $refundService->completeRefund($refund, is_string($providerRefundId) ? $providerRefundId : null);
+            }
+
+            return;
         }
+
+        // 2. Remboursement initié directement depuis le dashboard du PSP (aucun Refund local).
+        $object = is_array($payload['data']['object'] ?? null) ? $payload['data']['object'] : [];
+        $rawAmount = $payload['amount'] ?? $object['amount'] ?? null;
+        $rawCumulative = $payload['amount_refunded'] ?? $object['amount_refunded'] ?? null;
+
+        $alreadyRefunded = (int) $payment->amount - $refundService->getRefundableAmount($payment);
+
+        if (is_int($rawCumulative) || (is_string($rawCumulative) && ctype_digit($rawCumulative))) {
+            $deltaMinor = (int) $rawCumulative - $alreadyRefunded;
+        } elseif (is_int($rawAmount) || (is_string($rawAmount) && ctype_digit($rawAmount))) {
+            $deltaMinor = (int) $rawAmount;
+        } else {
+            $deltaMinor = $refundService->getRefundableAmount($payment);
+        }
+
+        if ($deltaMinor <= 0) {
+            return; // Déjà comptabilisé (rejeu idempotent).
+        }
+
+        if (! $payment->canBeRefunded()) {
+            throw new \InvalidArgumentException('Impossible d\'enregistrer un remboursement sur un paiement non réussi.');
+        }
+
+        $refund = $refundService->createRefund($payment, [
+            'amount' => min($deltaMinor, $refundService->getRefundableAmount($payment)),
+            'reason' => 'Remboursement signalé par webhook fournisseur',
+        ]);
+
+        $refundService->completeRefund($refund, is_string($providerRefundId) ? $providerRefundId : null);
     }
 
     // ==================== Utilitaires ====================

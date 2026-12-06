@@ -8,6 +8,7 @@
 namespace App\Domain\Payout\Models;
 
 use App\Domain\Merchant\Models\Company;
+use App\Domain\Provider\Models\Provider;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Shared\Enums\PayoutMethod;
 use App\Shared\Enums\PayoutStatus;
@@ -27,6 +28,7 @@ class Payout extends Model
     protected $fillable = [
         'uuid',
         'company_id',
+        'provider_id',
         'amount',
         'currency',
         'payout_method',
@@ -43,7 +45,8 @@ class Payout extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
+        'provider_id' => 'integer',
         'status' => PayoutStatus::class,
         'payout_method' => PayoutMethod::class,
         'destination_details' => 'array',
@@ -62,13 +65,22 @@ class Payout extends Model
     }
 
     /**
+     * @return BelongsTo<Provider, $this>
+     */
+    public function provider(): BelongsTo
+    {
+        return $this->belongsTo(Provider::class);
+    }
+
+    /**
      * Relation : Le retrait a plusieurs transactions de wallet
      *
      * @return HasMany<WalletTransaction, $this>
      */
     public function walletTransactions(): HasMany
     {
-        return $this->hasMany(WalletTransaction::class);
+        return $this->hasMany(WalletTransaction::class, 'source_id', 'id')
+            ->where('source_type', 'payout');
     }
 
     /**

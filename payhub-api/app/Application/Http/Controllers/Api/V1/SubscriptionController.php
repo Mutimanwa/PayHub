@@ -7,12 +7,14 @@
 namespace App\Application\Http\Controllers\Api\V1;
 
 use App\Application\Http\Controllers\Controller;
+use App\Application\Http\Resources\SubscriptionResource;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Subscription\Models\Subscription;
 use App\Domain\Subscription\Models\SubscriptionInvoice;
 use App\Domain\Subscription\Repositories\SubscriptionRepository;
 use App\Domain\Subscription\Services\SubscriptionService;
 use App\Shared\Enums\SubscriptionInterval;
+use App\Shared\Rules\MinorAmount;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -39,20 +41,10 @@ class SubscriptionController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $subscriptions->map(function ($subscription) {
-                return [
-                    'id' => $subscription->id,
-                    'customer_id' => $subscription->customer_id,
-                    'plan_id' => $subscription->plan_id,
-                    'plan_name' => $subscription->plan_name,
-                    'amount' => $subscription->amount,
-                    'currency' => $subscription->currency,
+            'data' => $subscriptions->map(function ($subscription) use ($request) {
+                return (new SubscriptionResource($subscription))->resolve($request) + [
                     'interval' => $subscription->interval_label,
-                    'status' => $subscription->status_label,
                     'is_active' => $subscription->isActive(),
-                    'starts_at' => $subscription->starts_at,
-                    'expires_at' => $subscription->expires_at,
-                    'created_at' => $subscription->created_at,
                 ];
             }),
             'meta' => [
@@ -76,8 +68,8 @@ class SubscriptionController extends Controller
             'customer_id' => ['required', 'string', 'max:255'],
             'plan_id' => ['required', 'string', 'max:255'],
             'plan_name' => ['nullable', 'string', 'max:255'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'currency' => ['nullable', 'string', 'size:3'],
+            'amount' => ['required', 'integer', MinorAmount::positive()],
+            'currency' => ['nullable', 'string', 'regex:/^[A-Z]{3}$/'],
             'interval' => ['required', 'string', Rule::in(array_column(SubscriptionInterval::cases(), 'value'))],
             'interval_count' => ['nullable', 'integer', 'min:1'],
             'trial_days' => ['nullable', 'integer', 'min:0'],
@@ -92,7 +84,7 @@ class SubscriptionController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Abonnement créé avec succès.',
-            'data' => $subscription,
+            'data' => new SubscriptionResource($subscription),
         ], 201);
     }
 
@@ -134,7 +126,7 @@ class SubscriptionController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Abonnement annulé avec succès.',
-            'data' => $subscription,
+            'data' => new SubscriptionResource($subscription),
         ]);
     }
 

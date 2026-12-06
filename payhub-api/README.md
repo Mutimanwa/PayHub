@@ -43,4 +43,10 @@ Alias Composer : `composer lint` (`pint --test`), `composer analyse` (`phpstan a
 5. **Dates** : `App\Shared\Support\DateRange::timestamps()` pour les colonnes `DATETIME` (inclut toute la journée de fin quand la borne est `YYYY-MM-DD`), `DateRange::dates()` pour les colonnes `DATE`.
 6. **Configuration** : aucun appel `env()` hors de `config/` (incompatible avec `config:cache`). Les réglages PayHub et des seeders vivent dans `config/payhub.php`.
 7. **Audit** : `audit_logs` est **append-only** — aucune commande de purge applicative ne doit le supprimer.
-8. **Tests** : méthodes `test_*(): void` (ou attribut `#[Test]`), sans docblocks dépréciés `/** @test */` ; `RefreshDatabase` avec factories réelles (aucun ID numérique supposé en dur).
+8. **Montants & comptabilité (M2)** :
+   - **Aucun `float` ni `decimal` Eloquent pour un montant** : colonnes `bigInteger`, casts `'integer'`, signatures `int $amount` et calculs exclusifs via `App\Shared\Support\Money` (`bcmath`). Seuls les taux de frais (`FeeRule.percentage`, `decimal(8,4)`) et scores/durées non monétaires restent décimaux.
+   - Toute entrée HTTP monétaire utilise la règle `new MinorAmount(min: 1)` (ou `min: 0` pour les planchers de frais) — **jamais `'integer'` seul**, qui accepte `100.0` en Laravel.
+   - Toute mutation de solde passe par `WalletService` **avec** `LedgerService::postTransaction()` dans la même `DB::transaction`. Un appel direct au ledger hors transaction est lui aussi sûr (`postTransaction` s'enveloppe automatiquement dans `DB::transaction(..., 5)`).
+   - Contraintes `CHECK` nouvelles : les ajouter via `App\Shared\Database\SchemaCheckConstraints::createTableWithChecks(..., $this->getConnection())` pour rester portables SQLite / MySQL 8.
+   - Tout agrégat financier (`SUM`) est **obligatoirement groupé par `currency`**.
+9. **Tests** : méthodes `test_*(): void` (ou attribut `#[Test]`), sans docblocks dépréciés `/** @test */` ; `RefreshDatabase` avec factories réelles (aucun ID numérique supposé en dur).

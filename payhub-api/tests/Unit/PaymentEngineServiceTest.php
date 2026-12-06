@@ -27,7 +27,7 @@ class PaymentEngineServiceTest extends TestCase
 
         $data = [
             'company_id' => $company->id,
-            'amount' => 100.50,
+            'amount' => 10_050,
             'currency' => 'EUR',
             'customer_name' => 'John Doe',
             'customer_email' => 'john@example.com',
@@ -36,7 +36,9 @@ class PaymentEngineServiceTest extends TestCase
         $payment = $this->paymentService->createPayment($data);
 
         $this->assertInstanceOf(Payment::class, $payment);
-        $this->assertEquals(100.50, $payment->amount);
+        $this->assertSame(10_050, $payment->amount);
+        $this->assertSame(281, $payment->fee);
+        $this->assertSame(9_769, $payment->net_amount);
         $this->assertEquals('EUR', $payment->currency);
         $this->assertEquals('John Doe', $payment->customer_name);
         $this->assertSame(PaymentStatus::CREATED, $payment->status);
@@ -49,7 +51,7 @@ class PaymentEngineServiceTest extends TestCase
 
         $data = [
             'company_id' => $company->id,
-            'amount' => 100.50,
+            'amount' => 10_050,
         ];
 
         $payment1 = $this->paymentService->createPayment($data);

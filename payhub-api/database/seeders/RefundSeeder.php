@@ -6,6 +6,7 @@ use App\Domain\Payment\Models\Payment;
 use App\Domain\Refund\Models\Refund;
 use App\Shared\Enums\PaymentStatus;
 use App\Shared\Enums\RefundStatus;
+use App\Shared\Support\Money;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -25,13 +26,15 @@ class RefundSeeder extends Seeder
         ];
 
         foreach ($payments as $payment) {
-            $refundAmount = $payment->amount * (rand(20, 100) / 100);
+            $refundAmount = Money::ofMinor((int) $payment->amount, (string) $payment->currency)
+                ->percentage((string) random_int(20, 100))
+                ->minorAmount();
 
             Refund::create([
                 'uuid' => (string) Str::uuid(),
                 'payment_id' => $payment->id,
                 'reference' => 'ref_'.Str::upper(Str::random(8)).'_'.time(),
-                'amount' => round($refundAmount, 2),
+                'amount' => max(1, $refundAmount),
                 'reason' => 'Remboursement test #'.rand(1, 100),
                 'status' => $statuses[array_rand($statuses)],
                 'provider_refund_id' => 'refund_'.Str::random(16),

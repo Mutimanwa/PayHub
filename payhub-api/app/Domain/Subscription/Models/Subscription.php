@@ -47,7 +47,7 @@ class Subscription extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
         'interval' => SubscriptionInterval::class,
         'status' => SubscriptionStatus::class,
         'starts_at' => 'datetime',

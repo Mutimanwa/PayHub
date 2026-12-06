@@ -158,7 +158,7 @@ class ReportingService
                 ->exists();
 
             if (! $existing) {
-                $this->reportingRepository->generateDailySummary($company->id, $date);
+                $this->reportingRepository->generateDailySummaries((int) $company->id, $date);
                 $generated++;
             }
         }

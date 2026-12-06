@@ -8,6 +8,7 @@ namespace App\Application\Http\Requests\Fraud;
 
 use App\Shared\Enums\FraudRuleAction;
 use App\Shared\Enums\FraudRuleConditionType;
+use App\Shared\Rules\MinorAmount;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -24,7 +25,12 @@ class CreateFraudRuleRequest extends FormRequest
             'name' => ['required', 'string', 'max:100'],
             'condition_type' => ['required', 'string', Rule::in(array_column(FraudRuleConditionType::cases(), 'value'))],
             'condition_value' => ['required', 'array'],
-            'condition_value.threshold' => ['required_if:condition_type,amount_threshold,high_velocity', 'numeric', 'min:0'],
+            'condition_value.threshold' => [
+                'required_if:condition_type,amount_threshold,high_velocity',
+                'integer',
+                Rule::when($this->input('condition_type') === FraudRuleConditionType::AMOUNT_THRESHOLD->value, [MinorAmount::nonNegative()], ['min:1']),
+            ],
+            'condition_value.currency' => ['nullable', 'string', 'regex:/^[A-Z]{3}$/'],
             'condition_value.values' => ['required_if:condition_type,ip_blacklist,email_blacklist,phone_blacklist', 'array'],
             'condition_value.values.*' => ['string'],
             'condition_value.max_attempts' => ['required_if:condition_type,multiple_attempts', 'integer', 'min:1'],

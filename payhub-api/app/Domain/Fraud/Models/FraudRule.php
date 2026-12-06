@@ -115,7 +115,12 @@ class FraudRule extends Model
 
         switch ($this->condition_type->value) {
             case FraudRuleConditionType::AMOUNT_THRESHOLD->value:
-                return ($data['amount'] ?? 0) > ($threshold ?? 0);
+                $ruleCurrency = isset($conditionValue['currency']) ? strtoupper((string) $conditionValue['currency']) : null;
+                if ($ruleCurrency !== null && $ruleCurrency !== ($data['currency'] ?? null)) {
+                    return false;
+                }
+
+                return (int) ($data['amount'] ?? 0) > (int) ($threshold ?? 0);
 
             case FraudRuleConditionType::IP_BLACKLIST->value:
                 return in_array($data['ip'] ?? '', $values);

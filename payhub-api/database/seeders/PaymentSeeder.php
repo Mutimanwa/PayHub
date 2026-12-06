@@ -8,6 +8,7 @@ use App\Domain\Payment\Models\PaymentItem;
 use App\Domain\Payment\Models\PaymentMethod;
 use App\Domain\Provider\Models\CompanyProvider;
 use App\Shared\Enums\PaymentStatus;
+use App\Shared\Support\Money;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -34,8 +35,11 @@ class PaymentSeeder extends Seeder
         ];
 
         for ($i = 1; $i <= 50; $i++) {
-            $amount = rand(10, 500) + (rand(0, 99) / 100);
-            $fee = round($amount * 0.025 + 0.30, 2);
+            $currency = 'EUR';
+            $gross = Money::ofMinor(random_int(1_000, 50_000), $currency);
+            $feeMoney = $gross->percentage('2.5')->add(Money::ofMinor(30, $currency));
+            $amount = $gross->minorAmount();
+            $fee = $feeMoney->minorAmount();
             $status = $statuses[array_rand($statuses)];
 
             $payment = Payment::create([
@@ -68,7 +72,7 @@ class PaymentSeeder extends Seeder
             // Articles du paiement
             $itemCount = rand(1, 5);
             for ($j = 1; $j <= $itemCount; $j++) {
-                $unitPrice = rand(5, 100) + (rand(0, 99) / 100);
+                $unitPrice = random_int(500, 10_000);
                 $quantity = rand(1, 3);
                 PaymentItem::create([
                     'payment_id' => $payment->id,

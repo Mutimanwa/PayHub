@@ -7,6 +7,7 @@
 namespace App\Application\Http\Requests\Subscription;
 
 use App\Shared\Enums\SubscriptionInterval;
+use App\Shared\Rules\MinorAmount;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -23,8 +24,8 @@ class CreateSubscriptionRequest extends FormRequest
             'customer_id' => ['required', 'string', 'max:255'],
             'plan_id' => ['required', 'string', 'max:255'],
             'plan_name' => ['nullable', 'string', 'max:255'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'currency' => ['nullable', 'string', 'size:3'],
+            'amount' => ['required', 'integer', MinorAmount::positive()],
+            'currency' => ['nullable', 'string', 'regex:/^[A-Z]{3}$/'],
             'interval' => ['required', 'string', Rule::in(array_column(SubscriptionInterval::cases(), 'value'))],
             'interval_count' => ['nullable', 'integer', 'min:1'],
             'trial_days' => ['nullable', 'integer', 'min:0'],
@@ -41,7 +42,7 @@ class CreateSubscriptionRequest extends FormRequest
             'customer_id.required' => 'L\'ID du client est requis.',
             'plan_id.required' => 'L\'ID du plan est requis.',
             'amount.required' => 'Le montant est requis.',
-            'amount.min' => 'Le montant doit être supérieur à 0.',
+            'amount.integer' => 'Le montant doit être un entier en unités mineures (flottants interdits).',
             'currency.size' => 'La devise doit être un code ISO à 3 caractères.',
             'interval.required' => 'L\'intervalle de facturation est requis.',
             'interval.in' => 'L\'intervalle n\'est pas valide.',

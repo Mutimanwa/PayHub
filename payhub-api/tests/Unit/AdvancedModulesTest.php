@@ -37,13 +37,13 @@ class AdvancedModulesTest extends TestCase
             'company_id' => $company->id,
             'name' => 'Montant élevé',
             'condition_type' => FraudRuleConditionType::AMOUNT_THRESHOLD->value,
-            'condition_value' => ['threshold' => 1000],
+            'condition_value' => ['threshold' => 100_000, 'currency' => 'EUR'],
             'action' => FraudRuleAction::FLAG->value,
             'priority' => 10,
             'is_active' => true,
         ]);
 
-        $payment = Payment::factory()->create(['company_id' => $company->id, 'amount' => 2500]);
+        $payment = Payment::factory()->create(['company_id' => $company->id, 'amount' => 250_000]);
 
         $result = app(FraudDetectionService::class)->evaluatePayment($payment, ['ip' => '127.0.0.1']);
 
@@ -59,14 +59,15 @@ class AdvancedModulesTest extends TestCase
             'company_id' => $company->id,
             'provider_id' => null,
             'fee_type' => FeeType::TRANSACTION->value,
-            'percentage' => 2.00,
-            'fixed_amount' => 0.50,
+            'currency' => 'EUR',
+            'percentage' => '2.00',
+            'fixed_amount' => 50,
             'is_active' => true,
         ]);
 
-        $fee = app(FeeCalculator::class)->calculateTransactionFee(100.0, $company);
+        $fee = app(FeeCalculator::class)->calculateTransactionFee(10_000, $company);
 
-        $this->assertSame(2.50, (float) $fee['total']);
-        $this->assertSame(97.50, (float) $fee['net_amount']);
+        $this->assertSame(250, $fee['total']);
+        $this->assertSame(9_750, $fee['net_amount']);
     }
 }

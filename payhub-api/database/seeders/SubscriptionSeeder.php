@@ -10,6 +10,7 @@ use App\Domain\Subscription\Models\Subscription;
 use App\Domain\Subscription\Models\SubscriptionInvoice;
 use App\Shared\Enums\SubscriptionInterval;
 use App\Shared\Enums\SubscriptionStatus;
+use App\Shared\Support\Money;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -25,9 +26,9 @@ class SubscriptionSeeder extends Seeder
         $cardMethodId = PaymentMethod::where('code', 'card')->value('id');
 
         $plans = [
-            ['id' => 'basic', 'name' => 'Basic Plan', 'amount' => 9.99],
-            ['id' => 'pro', 'name' => 'Pro Plan', 'amount' => 29.99],
-            ['id' => 'enterprise', 'name' => 'Enterprise Plan', 'amount' => 99.99],
+            ['id' => 'basic', 'name' => 'Basic Plan', 'amount' => 999],
+            ['id' => 'pro', 'name' => 'Pro Plan', 'amount' => 2999],
+            ['id' => 'enterprise', 'name' => 'Enterprise Plan', 'amount' => 9999],
         ];
 
         $intervals = [
@@ -45,6 +46,7 @@ class SubscriptionSeeder extends Seeder
 
         for ($i = 1; $i <= 15; $i++) {
             $plan = $plans[array_rand($plans)];
+            $subscriptionFee = Money::ofMinor((int) $plan['amount'], 'EUR')->percentage('2.5')->add(Money::ofMinor(30, 'EUR'))->minorAmount();
             $interval = $intervals[array_rand($intervals)];
             $status = $statuses[array_rand($statuses)];
 
@@ -55,8 +57,8 @@ class SubscriptionSeeder extends Seeder
                 'payment_method_id' => $cardMethodId,
                 'reference' => 'pay_sub_'.Str::upper(Str::random(10)).'_'.$i,
                 'amount' => $plan['amount'],
-                'fee' => round($plan['amount'] * 0.025 + 0.30, 2),
-                'net_amount' => round($plan['amount'] - ($plan['amount'] * 0.025 + 0.30), 2),
+                'fee' => $subscriptionFee,
+                'net_amount' => $plan['amount'] - $subscriptionFee,
                 'currency' => 'EUR',
                 'environment' => 'sandbox',
                 'status' => 'success',

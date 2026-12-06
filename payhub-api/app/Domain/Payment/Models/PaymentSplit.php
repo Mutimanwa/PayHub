@@ -33,7 +33,7 @@ class PaymentSplit extends Model
     public $timestamps = false;
 
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
         'percentage' => 'decimal:2',
         'completed_at' => 'datetime',
         'created_at' => 'datetime',

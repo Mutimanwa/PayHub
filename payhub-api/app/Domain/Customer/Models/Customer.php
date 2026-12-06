@@ -65,7 +65,8 @@ class Customer extends Model
      */
     public function payments(): HasMany
     {
-        return $this->hasMany(Payment::class, 'customer_email', 'email');
+        return $this->hasMany(Payment::class, 'customer_email', 'email')
+            ->where('payments.company_id', (int) $this->company_id);
     }
 
     /**
@@ -127,11 +128,30 @@ class Customer extends Model
     /**
      * Récupère le montant total des paiements du client
      */
-    public function getTotalSpentAttribute(): float
+    public function getTotalSpentAttribute(): int
+    {
+        $currency = (string) ($this->company->default_currency ?? 'EUR');
+
+        return (int) $this->payments()
+            ->where('status', 'success')
+            ->where('currency', $currency)
+            ->sum('amount');
+    }
+
+    /**
+     * Total dépensé agrégé par devise en SQL (jamais de somme BIF + USD).
+     *
+     * @return array<string, int>
+     */
+    public function getTotalSpentByCurrencyAttribute(): array
     {
         return $this->payments()
             ->where('status', 'success')
-            ->sum('amount');
+            ->selectRaw('currency, SUM(amount) as total_minor')
+            ->groupBy('currency')
+            ->pluck('total_minor', 'currency')
+            ->map(fn ($total): int => (int) $total)
+            ->all();
     }
 
     /**

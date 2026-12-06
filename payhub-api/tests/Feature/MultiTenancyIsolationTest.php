@@ -161,14 +161,22 @@ class MultiTenancyIsolationTest extends TestCase
 
     public function test_idempotency_key_is_scoped_per_company_without_cross_tenant_collision(): void
     {
-        $this->asUserA()->postJson('/api/v1/payments', [
+        $first = $this->asUserA()->postJson('/api/v1/payments', [
             'amount' => 1200, 'currency' => 'EUR', 'idempotency_key' => 'order-123',
         ])->assertCreated();
+        $firstId = $first->json('data.id');
 
-        // Même entreprise + même clé : 422 (aucune fuite de données du paiement existant).
+        // Même entreprise + même clé + même charge utile : 200 + Idempotent-Replay (même ressource, zéro doublon).
         $this->asUserA()->postJson('/api/v1/payments', [
             'amount' => 1200, 'currency' => 'EUR', 'idempotency_key' => 'order-123',
-        ])->assertUnprocessable()->assertJsonValidationErrors(['idempotency_key']);
+        ])->assertOk()
+            ->assertHeader('Idempotent-Replay', 'true')
+            ->assertJsonPath('data.id', $firstId);
+
+        // Même entreprise + même clé + charge utile DIFFÉRENTE : 409 Conflict.
+        $this->asUserA()->postJson('/api/v1/payments', [
+            'amount' => 1201, 'currency' => 'EUR', 'idempotency_key' => 'order-123',
+        ])->assertStatus(409);
 
         // Autre entreprise + même clé métier : autorisée (idempotence par tenant).
         $this->flushHeaders();

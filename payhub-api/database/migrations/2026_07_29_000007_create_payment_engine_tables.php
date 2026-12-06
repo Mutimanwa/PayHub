@@ -29,16 +29,17 @@ return new class extends Migration
             $table->string('reference', 100)->unique();
             $table->string('external_reference', 100)->nullable();
             $table->string('provider_transaction_id')->nullable();
-            $table->decimal('amount', 15, 2);
-            $table->decimal('fee', 15, 2)->default(0);
-            $table->decimal('net_amount', 15, 2)->nullable();
-            $table->string('currency', 10)->default('EUR');
+            $table->bigInteger('amount');
+            $table->bigInteger('fee')->default(0);
+            $table->bigInteger('net_amount')->default(0);
+            $table->string('currency', 3)->default('EUR');
             $table->string('environment', 50)->default('sandbox');
             $table->string('status', 50)->default('created');
             $table->string('customer_name', 150)->nullable();
             $table->string('customer_email', 150)->nullable();
             $table->string('customer_phone', 50)->nullable();
             $table->string('idempotency_key')->nullable();
+            $table->char('idempotency_request_hash', 64)->nullable();
             $table->unique(['company_id', 'idempotency_key'], 'payments_company_idempotency_idx');
             $table->json('metadata')->nullable();
             $table->timestamp('expires_at')->nullable();
@@ -63,8 +64,8 @@ return new class extends Migration
             $table->foreignId('payment_id')->constrained()->cascadeOnDelete();
             $table->string('name')->nullable();
             $table->integer('quantity')->default(1);
-            $table->decimal('unit_price', 15, 2)->nullable();
-            $table->decimal('total_price', 15, 2)->nullable();
+            $table->bigInteger('unit_price')->default(0);
+            $table->bigInteger('total_price')->default(0);
             $table->timestamps();
         });
 
@@ -92,7 +93,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('payment_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('recipient_id');
-            $table->decimal('amount', 15, 2);
+            $table->bigInteger('amount')->default(0);
             $table->decimal('percentage', 5, 2)->nullable();
             $table->string('status', 50)->default('pending');
             $table->timestamp('completed_at')->nullable();
@@ -105,7 +106,8 @@ return new class extends Migration
             $table->char('uuid', 36)->unique();
             $table->foreignId('payment_id')->constrained()->cascadeOnDelete();
             $table->string('reference', 100)->unique();
-            $table->decimal('amount', 15, 2)->nullable();
+            $table->bigInteger('amount')->default(0);
+            $table->string('currency', 3)->nullable();
             $table->text('reason')->nullable();
             $table->string('status', 50)->default('pending');
             $table->string('provider_refund_id')->nullable();
@@ -119,8 +121,9 @@ return new class extends Migration
             $table->id();
             $table->char('uuid', 36)->unique();
             $table->foreignId('company_id')->constrained()->cascadeOnDelete();
-            $table->decimal('amount', 15, 2)->nullable();
-            $table->string('currency', 10)->nullable();
+            $table->foreignId('provider_id')->nullable()->constrained('providers')->nullOnDelete();
+            $table->bigInteger('amount')->default(0);
+            $table->string('currency', 3)->default('EUR');
             $table->string('payout_method', 50);
             $table->json('destination_details');
             $table->string('reference', 100)->nullable()->unique();
@@ -138,13 +141,14 @@ return new class extends Migration
             $table->foreignId('company_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('provider_id')->nullable()->constrained()->nullOnDelete();
             $table->string('fee_type', 50)->default('transaction');
-            $table->decimal('percentage', 5, 2)->default(0);
-            $table->decimal('fixed_amount', 15, 2)->default(0);
-            $table->decimal('min_amount', 15, 2)->nullable();
-            $table->decimal('max_amount', 15, 2)->nullable();
+            $table->string('currency', 3)->default('EUR');
+            $table->decimal('percentage', 8, 4)->default(0);
+            $table->bigInteger('fixed_amount')->default(0);
+            $table->bigInteger('min_amount')->nullable();
+            $table->bigInteger('max_amount')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-            $table->index('company_id');
+            $table->index(['company_id', 'provider_id', 'fee_type', 'currency'], 'idx_fee_rules_lookup');
         });
     }
 

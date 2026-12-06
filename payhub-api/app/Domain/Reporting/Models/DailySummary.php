@@ -28,6 +28,7 @@ class DailySummary extends Model
     protected $fillable = [
         'company_id',
         'date',
+        'currency',
         'total_payments',
         'total_amount',
         'total_fees',
@@ -41,10 +42,10 @@ class DailySummary extends Model
      */
     protected $casts = [
         'total_payments' => 'integer',
-        'total_amount' => 'decimal:2',
-        'total_fees' => 'decimal:2',
+        'total_amount' => 'integer',
+        'total_fees' => 'integer',
         'total_refunds' => 'integer',
-        'refund_amount' => 'decimal:2',
+        'refund_amount' => 'integer',
         'success_rate' => 'decimal:2',
     ];
 
@@ -85,9 +86,9 @@ class DailySummary extends Model
     /**
      * Récupère le total cumulé
      */
-    public function getCumulativeTotalAttribute(): float
+    public function getCumulativeTotalAttribute(): int
     {
-        return (float) $this->total_amount - (float) $this->refund_amount;
+        return (int) $this->total_amount - (int) $this->refund_amount;
     }
 
     /**

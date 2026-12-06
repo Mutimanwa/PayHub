@@ -29,6 +29,7 @@ class Refund extends Model
         'payment_id',
         'reference',
         'amount',
+        'currency',
         'reason',
         'status',
         'provider_refund_id',
@@ -40,7 +41,7 @@ class Refund extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
         'status' => RefundStatus::class,
         'cancelled_at' => 'datetime',
     ];
@@ -62,7 +63,8 @@ class Refund extends Model
      */
     public function walletTransactions(): HasMany
     {
-        return $this->hasMany(WalletTransaction::class);
+        return $this->hasMany(WalletTransaction::class, 'source_id', 'id')
+            ->where('source_type', 'refund');
     }
 
     /**
@@ -180,6 +182,11 @@ class Refund extends Model
     public function scopeBetweenDates($query, string $start, string $end)
     {
         return $query->whereBetween('created_at', DateRange::timestamps($start, $end));
+    }
+
+    public function effectiveCurrency(): string
+    {
+        return (string) ($this->currency ?? $this->payment->currency ?? 'EUR');
     }
 
     public function tenancyRelationPath(): ?string

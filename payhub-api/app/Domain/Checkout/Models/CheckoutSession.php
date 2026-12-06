@@ -41,7 +41,7 @@ class CheckoutSession extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
         'status' => CheckoutStatus::class,
         'expires_at' => 'datetime',
         'metadata' => 'array',

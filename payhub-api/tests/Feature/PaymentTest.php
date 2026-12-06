@@ -32,13 +32,17 @@ class PaymentTest extends TestCase
         $response = $this->withHeaders(['Authorization' => 'Bearer '.$this->token])
             ->postJson('/api/v1/payments', [
                 'company_id' => $this->company->id,
-                'amount' => 100.50,
+                'amount' => 10_050,
                 'currency' => 'EUR',
                 'customer_name' => 'John Doe',
                 'customer_email' => 'john@example.com',
             ]);
 
         $response->assertStatus(201)
+            ->assertJsonPath('data.amount', 10050)
+            ->assertJsonPath('data.fee', 281)
+            ->assertJsonPath('data.net_amount', 9769)
+            ->assertJsonPath('data.amount_formatted', "100,50\u{00A0}EUR")
             ->assertJsonStructure([
                 'success',
                 'message',

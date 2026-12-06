@@ -13,6 +13,7 @@ use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Services\PaymentEngineService;
 use App\Shared\Enums\CheckoutStatus;
 use App\Shared\Enums\PaymentStatus;
+use App\Shared\Rules\MinorAmount;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -84,8 +85,8 @@ class CheckoutSessionService
     private function validateSessionData(array $data): array
     {
         $rules = [
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'currency' => ['nullable', 'string', 'size:3'],
+            'amount' => ['required', 'integer', MinorAmount::positive()],
+            'currency' => ['nullable', 'string', 'regex:/^[A-Z]{3}$/'],
             'customer_name' => ['nullable', 'string', 'max:150'],
             'customer_email' => ['nullable', 'email', 'max:150'],
             'customer_phone' => ['nullable', 'string', 'max:50'],

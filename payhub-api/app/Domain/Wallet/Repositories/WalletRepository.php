@@ -1,7 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 /**
- * Repository pour les portefeuilles
+ * Repository pour les portefeuilles (montants entiers en unités mineures)
  */
 
 namespace App\Domain\Wallet\Repositories;
@@ -12,45 +14,41 @@ use Illuminate\Support\Collection;
 
 class WalletRepository
 {
-    /**
-     * Crée un nouveau portefeuille
-     */
     public function create(array $data): Wallet
     {
         return Wallet::create($data);
     }
 
-    /**
-     * Trouve un portefeuille par son ID
-     */
     public function findById(int $id): ?Wallet
     {
         return Wallet::find($id);
     }
 
-    /**
-     * Trouve un portefeuille par entreprise et devise
-     */
     public function findByCompanyAndCurrency(int $companyId, string $currency): ?Wallet
     {
-        return Wallet::forCompany($companyId)
+        return Wallet::withoutTenancy()
+            ->forCompany($companyId)
             ->byCurrency($currency)
             ->first();
     }
 
-    /**
-     * Récupère les portefeuilles d'une entreprise
-     */
+    public function lockByCompanyAndCurrency(int $companyId, string $currency): ?Wallet
+    {
+        return Wallet::withoutTenancy()
+            ->forCompany($companyId)
+            ->byCurrency($currency)
+            ->lockForUpdate()
+            ->first();
+    }
+
     public function getByCompanyId(int $companyId): Collection
     {
-        return Wallet::forCompany($companyId)
+        return Wallet::withoutTenancy()
+            ->forCompany($companyId)
             ->active()
             ->get();
     }
 
-    /**
-     * Met à jour un portefeuille
-     */
     public function update(Wallet $wallet, array $data): Wallet
     {
         $wallet->fill($data);
@@ -59,46 +57,33 @@ class WalletRepository
         return $wallet;
     }
 
-    /**
-     * Supprime un portefeuille
-     */
     public function delete(Wallet $wallet): bool
     {
-        return $wallet->delete();
+        return (bool) $wallet->delete();
     }
 
-    /**
-     * Gèle un portefeuille
-     */
     public function freeze(Wallet $wallet): void
     {
         $wallet->update(['status' => WalletStatus::FROZEN->value]);
     }
 
-    /**
-     * Dégèle un portefeuille
-     */
     public function unfreeze(Wallet $wallet): void
     {
         $wallet->update(['status' => WalletStatus::ACTIVE->value]);
     }
 
-    /**
-     * Récupère le solde total d'une entreprise
-     */
-    public function getTotalBalance(int $companyId): float
+    public function getTotalBalance(int $companyId): int
     {
-        return Wallet::forCompany($companyId)
+        return (int) Wallet::withoutTenancy()
+            ->forCompany($companyId)
             ->active()
             ->sum('balance');
     }
 
-    /**
-     * Récupère les portefeuilles avec solde bas
-     */
-    public function getLowBalanceWallets(float $threshold): Collection
+    public function getLowBalanceWallets(int $threshold): Collection
     {
-        return Wallet::active()
+        return Wallet::withoutTenancy()
+            ->active()
             ->where('balance', '<', $threshold)
             ->with('company')
             ->get();

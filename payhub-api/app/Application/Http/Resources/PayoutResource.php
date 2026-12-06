@@ -7,6 +7,7 @@
 namespace App\Application\Http\Resources;
 
 use App\Domain\Payout\Models\Payout;
+use App\Shared\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,8 +22,10 @@ class PayoutResource extends JsonResource
             'id' => $this->id,
             'uuid' => $this->uuid,
             'reference' => $this->reference,
-            'amount' => (float) $this->amount,
+            'provider_id' => $this->provider_id !== null ? (int) $this->provider_id : null,
+            'amount' => (int) $this->amount,
             'currency' => $this->currency,
+            'amount_formatted' => Money::ofMinor((int) $this->amount, (string) ($this->currency ?? 'EUR'))->format(),
             'payout_method' => $this->payout_method,
             'payout_method_label' => $this->payout_method_label,
             'destination_details' => $this->destination_details,

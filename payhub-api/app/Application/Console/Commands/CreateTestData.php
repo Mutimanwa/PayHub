@@ -7,6 +7,7 @@ use App\Domain\Payment\Models\Payment;
 use App\Domain\Provider\Models\CompanyProvider;
 use App\Shared\Enums\PaymentEnvironment;
 use App\Shared\Enums\PaymentStatus;
+use App\Shared\Support\Money;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
@@ -57,8 +58,11 @@ class CreateTestData extends Command
 
         for ($i = 0; $i < $count; $i++) {
             $companyProvider = $companyProviders->random();
-            $amount = rand(10, 500) + (rand(0, 99) / 100);
-            $fee = round($amount * 0.025 + 0.30, 2);
+            $gross = Money::ofMinor(random_int(1000, 50000), 'EUR');
+            $feeMoney = $gross->percentage((string) config('payhub.fees.default_percentage', '2.5'))
+                ->add(Money::ofMinor(30, 'EUR'));
+            $amount = $gross->minorAmount();
+            $fee = $feeMoney->minorAmount();
 
             Payment::create([
                 'uuid' => (string) Str::uuid(),
@@ -67,7 +71,7 @@ class CreateTestData extends Command
                 'reference' => 'pay_'.Str::upper(Str::random(8)).'_'.time().$i,
                 'amount' => $amount,
                 'fee' => $fee,
-                'net_amount' => $amount - $fee,
+                'net_amount' => $gross->subtract($feeMoney)->minorAmount(),
                 'currency' => 'EUR',
                 'environment' => PaymentEnvironment::SANDBOX,
                 'status' => $statuses[array_rand($statuses)],

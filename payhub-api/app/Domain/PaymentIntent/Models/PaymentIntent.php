@@ -45,7 +45,7 @@ class PaymentIntent extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
         'status' => PaymentIntentStatus::class,
         'payment_method_types' => 'array',
         'metadata' => 'array',

@@ -8,6 +8,8 @@ use App\Domain\Provider\Models\CompanyProvider;
 use App\Domain\Provider\Models\Provider;
 use App\Shared\Enums\PaymentEnvironment;
 use App\Shared\Enums\PaymentStatus;
+use App\Shared\Support\Currency;
+use App\Shared\Support\Money;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -20,8 +22,8 @@ class PaymentFactory extends Factory
 
     public function definition(): array
     {
-        $amount = $this->faker->randomFloat(2, 5, 500);
-        $fee = round($amount * 0.025 + 0.30, 2);
+        // Montant brut en unités mineures entières (5,00 à 500,00 pour une devise à 2 décimales).
+        $amount = $this->faker->numberBetween(500, 50_000);
 
         return [
             'uuid' => (string) Str::uuid(),
@@ -43,8 +45,14 @@ class PaymentFactory extends Factory
             'reference' => 'pay_'.Str::upper(Str::random(10)).'_'.Str::random(6),
             'external_reference' => 'order_'.Str::random(10),
             'amount' => $amount,
-            'fee' => $fee,
-            'net_amount' => round($amount - $fee, 2),
+            'fee' => function (array $attributes): int {
+                $currency = Currency::normalize((string) ($attributes['currency'] ?? 'EUR'));
+                $gross = Money::ofMinor((int) $attributes['amount'], $currency);
+                $fixedMinor = $currency === 'BIF' ? 0 : 30;
+
+                return $gross->percentage('2.5')->add(Money::ofMinor($fixedMinor, $currency))->minorAmount();
+            },
+            'net_amount' => fn (array $attributes): int => (int) $attributes['amount'] - (int) $attributes['fee'],
             'currency' => 'EUR',
             'environment' => PaymentEnvironment::SANDBOX->value,
             'status' => PaymentStatus::CREATED->value,

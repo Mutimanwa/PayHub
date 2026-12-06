@@ -1,28 +1,44 @@
 <?php
 
+declare(strict_types=1);
+
 /**
- * Modèle représentant un portefeuille (wallet)
- * Stocke le solde d'une entreprise dans une devise donnée
+ * Modèle représentant un portefeuille (wallet).
+ * Tous les soldes sont des entiers en unités mineures de la devise du portefeuille.
+ *
+ * Toute mutation financière passe obligatoirement par WalletService (verrou
+ * pessimiste lockForUpdate + transaction comptable en partie double atomique).
  */
 
 namespace App\Domain\Wallet\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\WalletStatus;
+use App\Shared\Support\Money;
 use App\Shared\Tenancy\BelongsToCompany;
 use Database\Factories\WalletFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $company_id
+ * @property string $currency
+ * @property int $balance
+ * @property int $ledger_balance
+ * @property int $frozen_amount
+ * @property WalletStatus|null $status
+ * @property Carbon|null $last_transaction_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class Wallet extends Model
 {
     use BelongsToCompany, HasFactory;
 
-    /**
-     * Les attributs qui peuvent être assignés en masse
-     */
     protected $fillable = [
         'company_id',
         'currency',
@@ -33,27 +49,19 @@ class Wallet extends Model
         'status',
     ];
 
-    /**
-     * Les attributs qui doivent être castés
-     */
     protected $casts = [
-        'balance' => 'decimal:4',
-        'ledger_balance' => 'decimal:4',
-        'frozen_amount' => 'decimal:4',
+        'balance' => 'integer',
+        'ledger_balance' => 'integer',
+        'frozen_amount' => 'integer',
         'last_transaction_at' => 'datetime',
         'status' => WalletStatus::class,
     ];
 
-    /**
-     * Les attributs qui doivent être cachés pour la sérialisation
-     */
     protected $hidden = [
         'ledger_balance',
     ];
 
     /**
-     * Relation : Le portefeuille appartient à une entreprise
-     *
      * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
@@ -62,8 +70,6 @@ class Wallet extends Model
     }
 
     /**
-     * Relation : Le portefeuille a plusieurs transactions
-     *
      * @return HasMany<WalletTransaction, $this>
      */
     public function transactions(): HasMany
@@ -71,157 +77,59 @@ class Wallet extends Model
         return $this->hasMany(WalletTransaction::class);
     }
 
-    /**
-     * Raccourci pour obtenir le statut label
-     */
     public function getStatusLabelAttribute(): string
     {
-        return $this->status?->label() ?? $this->status;
+        return $this->status?->label() ?? (string) $this->getRawOriginal('status');
     }
 
-    /**
-     * Vérifie si le portefeuille est actif
-     */
     public function isActive(): bool
     {
         return $this->status?->canTransact() ?? false;
     }
 
-    /**
-     * Vérifie si le portefeuille a un solde suffisant
-     */
-    public function hasSufficientBalance(float $amount): bool
+    public function hasSufficientBalance(int $amount): bool
     {
         return $this->getAvailableBalance() >= $amount;
     }
 
     /**
-     * Calcule le solde disponible (balance - frozen_amount)
+     * Solde disponible en unités mineures (balance - frozen_amount).
      */
-    public function getAvailableBalance(): float
+    public function getAvailableBalance(): int
     {
-        return $this->balance - $this->frozen_amount;
+        return (int) $this->balance - (int) $this->frozen_amount;
     }
 
-    /**
-     * Crédite le portefeuille
-     */
-    public function credit(float $amount, ?string $description = null): WalletTransaction
+    public function balanceMoney(): Money
     {
-        if ($amount <= 0) {
-            throw new \InvalidArgumentException('Le montant doit être positif.');
-        }
-
-        $balanceBefore = $this->balance;
-        $newBalance = $balanceBefore + $amount;
-
-        // Mettre à jour le solde
-        $this->balance = $newBalance;
-        $this->last_transaction_at = now();
-        $this->save();
-
-        // Créer la transaction
-        return $this->transactions()->create([
-            'type' => 'credit',
-            'amount' => $amount,
-            'balance_before' => $balanceBefore,
-            'balance_after' => $newBalance,
-            'description' => $description,
-        ]);
+        return Money::ofMinor((int) $this->balance, (string) $this->currency);
     }
 
-    /**
-     * Débite le portefeuille
-     */
-    public function debit(float $amount, ?string $description = null): WalletTransaction
+    public function availableBalanceMoney(): Money
     {
-        if ($amount <= 0) {
-            throw new \InvalidArgumentException('Le montant doit être positif.');
-        }
-
-        if (! $this->hasSufficientBalance($amount)) {
-            throw new \InvalidArgumentException('Solde insuffisant.');
-        }
-
-        $balanceBefore = $this->balance;
-        $newBalance = $balanceBefore - $amount;
-
-        // Mettre à jour le solde
-        $this->balance = $newBalance;
-        $this->last_transaction_at = now();
-        $this->save();
-
-        // Créer la transaction
-        return $this->transactions()->create([
-            'type' => 'debit',
-            'amount' => -$amount,
-            'balance_before' => $balanceBefore,
-            'balance_after' => $newBalance,
-            'description' => $description,
-        ]);
+        return Money::ofMinor($this->getAvailableBalance(), (string) $this->currency);
     }
 
-    /**
-     * Gèle un montant sur le portefeuille
-     */
-    public function freeze(float $amount): void
+    public function frozenAmountMoney(): Money
     {
-        if ($amount <= 0) {
-            throw new \InvalidArgumentException('Le montant doit être positif.');
-        }
-
-        if ($this->getAvailableBalance() < $amount) {
-            throw new \InvalidArgumentException('Solde disponible insuffisant pour geler ce montant.');
-        }
-
-        $this->frozen_amount += $amount;
-        $this->save();
+        return Money::ofMinor((int) $this->frozen_amount, (string) $this->currency);
     }
 
-    /**
-     * Dégèle un montant sur le portefeuille
-     */
-    public function unfreeze(float $amount): void
-    {
-        if ($amount <= 0) {
-            throw new \InvalidArgumentException('Le montant doit être positif.');
-        }
-
-        if ($this->frozen_amount < $amount) {
-            throw new \InvalidArgumentException('Montant gelé insuffisant.');
-        }
-
-        $this->frozen_amount -= $amount;
-        $this->save();
-    }
-
-    /**
-     * Scope : Filtrer les portefeuilles actifs
-     */
     public function scopeActive($query)
     {
         return $query->where('status', WalletStatus::ACTIVE->value);
     }
 
-    /**
-     * Scope : Filtrer par devise
-     */
     public function scopeByCurrency($query, string $currency)
     {
         return $query->where('currency', strtoupper($currency));
     }
 
-    /**
-     * Scope : Filtrer par entreprise
-     */
     public function scopeForCompany($query, int $companyId)
     {
         return $query->where('company_id', $companyId);
     }
 
-    /**
-     * Résout la factory associée (modèles hors App\Models).
-     */
     protected static function newFactory(): WalletFactory
     {
         return WalletFactory::new();

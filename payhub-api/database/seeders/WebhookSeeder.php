@@ -44,7 +44,7 @@ class WebhookSeeder extends Seeder
                 'payload' => [
                     'id' => 'evt_'.md5((string) $i),
                     'type' => 'payment.succeeded',
-                    'data' => ['amount' => rand(10, 500)],
+                    'data' => ['amount' => random_int(1_000, 50_000), 'currency' => 'EUR'],
                     'timestamp' => now()->toIso8601String(),
                 ],
                 'status' => ['received', 'processed', 'failed'][array_rand([0, 1, 2])],

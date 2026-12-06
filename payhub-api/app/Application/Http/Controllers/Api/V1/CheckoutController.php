@@ -7,6 +7,7 @@
 namespace App\Application\Http\Controllers\Api\V1;
 
 use App\Application\Http\Controllers\Controller;
+use App\Application\Http\Resources\CheckoutSessionResource;
 use App\Domain\Checkout\Models\CheckoutSession;
 use App\Domain\Checkout\Services\CheckoutSessionService;
 use App\Domain\Merchant\Models\Company;
@@ -28,19 +29,13 @@ class CheckoutController extends Controller
         $this->authorize('view', $company);
 
         $session = $this->CheckoutSessionService->createSession($company, $request->all());
+        $session->load('payment');
 
         return response()->json([
             'success' => true,
             'message' => 'Session de paiement créée avec succès.',
             'data' => [
-                'session' => [
-                    'id' => $session->id,
-                    'token' => $session->token,
-                    'amount' => $session->amount,
-                    'currency' => $session->currency,
-                    'status' => $session->status_label,
-                    'expires_at' => $session->expires_at,
-                ],
+                'session' => (new CheckoutSessionResource($session))->resolve($request),
                 'checkout_url' => $session->getCheckoutUrl(),
                 'payment_id' => $session->payment_id,
             ],
@@ -62,22 +57,13 @@ class CheckoutController extends Controller
             ], 404);
         }
 
+        /** @var CheckoutSession $session */
         $session = $validation['session'];
+        $session->load('payment');
 
         return response()->json([
             'success' => true,
-            'data' => [
-                'id' => $session->id,
-                'token' => $session->token,
-                'amount' => $session->amount,
-                'currency' => $session->currency,
-                'status' => $session->status_label,
-                'expires_at' => $session->expires_at,
-                'customer' => [
-                    'name' => $session->customer_name,
-                    'email' => $session->customer_email,
-                    'phone' => $session->customer_phone,
-                ],
+            'data' => (new CheckoutSessionResource($session))->resolve(request()) + [
                 'payment' => [
                     'id' => $session->payment_id,
                     'reference' => $session->payment?->reference,
@@ -161,15 +147,9 @@ class CheckoutController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $sessions->map(function ($session) {
-                return [
-                    'id' => $session->id,
-                    'token' => $session->token,
-                    'amount' => $session->amount,
-                    'currency' => $session->currency,
-                    'status' => $session->status_label,
+            'data' => $sessions->map(function (CheckoutSession $session) use ($request) {
+                return (new CheckoutSessionResource($session))->resolve($request) + [
                     'payment_reference' => $session->payment?->reference,
-                    'created_at' => $session->created_at,
                 ];
             }),
             'meta' => [
