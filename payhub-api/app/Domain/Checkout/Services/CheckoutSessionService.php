@@ -11,10 +11,10 @@ use App\Domain\Checkout\Models\CheckoutSession;
 use App\Domain\Checkout\Repositories\CheckoutRepository;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Services\PaymentEngineService;
+use App\Shared\Database\Transactions;
 use App\Shared\Enums\CheckoutStatus;
 use App\Shared\Enums\PaymentStatus;
 use App\Shared\Rules\MinorAmount;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -30,7 +30,7 @@ class CheckoutSessionService
      */
     public function createSession(Company $company, array $data): CheckoutSession
     {
-        return DB::transaction(function () use ($company, $data) {
+        return Transactions::run(function () use ($company, $data) {
             // Valider les données
             $validated = $this->validateSessionData($data);
 

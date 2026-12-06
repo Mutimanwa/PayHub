@@ -21,6 +21,7 @@ use App\Domain\Payment\Models\Payment;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Domain\Wallet\Repositories\WalletRepository;
+use App\Shared\Database\Transactions;
 use App\Shared\Enums\WalletStatus;
 use App\Shared\Enums\WalletTransactionType;
 use App\Shared\Exceptions\InsufficientFundsException;
@@ -91,7 +92,7 @@ class WalletService
         $sourceType ??= $payment !== null ? 'payment' : 'manual';
         $sourceId = (string) ($sourceId ?? ($payment !== null ? $payment->id : (string) Str::uuid()));
 
-        return DB::transaction(function () use (
+        return Transactions::run(function () use (
             $company, $currency, $amountMinor, $payment, $description, $sourceType, $sourceId, $typeValue
         ): Wallet {
             $wallet = $this->getOrCreateWalletForUpdate($company, $currency);
@@ -147,7 +148,7 @@ class WalletService
             }
 
             return $this->syncLedgerBalance($wallet);
-        }, 5);
+        });
     }
 
     /**
@@ -173,7 +174,7 @@ class WalletService
         $sourceType ??= $payment !== null ? 'payment' : 'manual';
         $sourceId = (string) ($sourceId ?? ($payment !== null ? $payment->id : (string) Str::uuid()));
 
-        return DB::transaction(function () use (
+        return Transactions::run(function () use (
             $company, $currency, $amountMinor, $payment, $description, $sourceType, $sourceId, $typeValue, $counterpartAccount
         ): Wallet {
             $wallet = $this->getOrCreateWalletForUpdate($company, $currency);
@@ -226,7 +227,7 @@ class WalletService
             ], $this->ledgerOptions($wallet, $sourceType, $sourceId, $typeValue, $description));
 
             return $this->syncLedgerBalance($wallet);
-        }, 5);
+        });
     }
 
     /**
@@ -245,7 +246,7 @@ class WalletService
         $sourceType ??= 'manual';
         $sourceId = (string) ($sourceId ?? (string) Str::uuid());
 
-        return DB::transaction(function () use ($company, $currency, $amountMinor, $sourceType, $sourceId, $description): Wallet {
+        return Transactions::run(function () use ($company, $currency, $amountMinor, $sourceType, $sourceId, $description): Wallet {
             $wallet = $this->getOrCreateWalletForUpdate($company, $currency);
 
             if ($this->findExistingMovement($wallet, $sourceType, $sourceId, WalletTransactionType::FREEZE->value, 0) !== null) {
@@ -294,7 +295,7 @@ class WalletService
             ], $this->ledgerOptions($wallet, $sourceType, $sourceId, WalletTransactionType::FREEZE->value, $description));
 
             return $this->syncLedgerBalance($wallet);
-        }, 5);
+        });
     }
 
     /**
@@ -313,7 +314,7 @@ class WalletService
         $sourceType ??= 'manual';
         $sourceId = (string) ($sourceId ?? (string) Str::uuid());
 
-        return DB::transaction(function () use ($company, $currency, $amountMinor, $sourceType, $sourceId, $description): Wallet {
+        return Transactions::run(function () use ($company, $currency, $amountMinor, $sourceType, $sourceId, $description): Wallet {
             $wallet = $this->getOrCreateWalletForUpdate($company, $currency);
 
             if ($this->findExistingMovement($wallet, $sourceType, $sourceId, WalletTransactionType::UNFREEZE->value, 0) !== null) {
@@ -357,7 +358,7 @@ class WalletService
             ], $this->ledgerOptions($wallet, $sourceType, $sourceId, WalletTransactionType::UNFREEZE->value, $description));
 
             return $this->syncLedgerBalance($wallet);
-        }, 5);
+        });
     }
 
     /**
@@ -379,7 +380,7 @@ class WalletService
         $typeValue = $this->typeValue($type);
         $sourceId = (string) $sourceId;
 
-        return DB::transaction(function () use (
+        return Transactions::run(function () use (
             $company, $currency, $amountMinor, $sourceType, $sourceId, $description, $typeValue, $counterpartAccount
         ): Wallet {
             $wallet = $this->getOrCreateWalletForUpdate($company, $currency);
@@ -440,7 +441,7 @@ class WalletService
             ], $this->ledgerOptions($wallet, $sourceType, $sourceId, $typeValue, $description));
 
             return $this->syncLedgerBalance($wallet);
-        }, 5);
+        });
     }
 
     public function getOrCreateWallet(Company $company, string $currency): Wallet
@@ -452,7 +453,7 @@ class WalletService
             return $wallet;
         }
 
-        return DB::transaction(fn (): Wallet => $this->getOrCreateWalletForUpdate($company, $currency), 5);
+        return Transactions::run(fn (): Wallet => $this->getOrCreateWalletForUpdate($company, $currency));
     }
 
     /**
@@ -474,7 +475,7 @@ class WalletService
         }
 
         try {
-            return DB::transaction(fn (): Wallet => $this->walletRepository->create([
+            return Transactions::run(fn (): Wallet => $this->walletRepository->create([
                 'company_id' => $companyId,
                 'currency' => $currency,
                 'balance' => 0,
@@ -551,7 +552,7 @@ class WalletService
 
     public function freezeWallet(Company $company, string $currency): void
     {
-        DB::transaction(function () use ($company, $currency): void {
+        Transactions::run(function () use ($company, $currency): void {
             $wallet = $this->walletRepository->lockByCompanyAndCurrency((int) $company->id, Currency::normalize($currency));
             if ($wallet === null) {
                 throw new InvalidArgumentException('Portefeuille non trouvé pour cette devise.');
@@ -563,7 +564,7 @@ class WalletService
 
     public function unfreezeWallet(Company $company, string $currency): void
     {
-        DB::transaction(function () use ($company, $currency): void {
+        Transactions::run(function () use ($company, $currency): void {
             $wallet = $this->walletRepository->lockByCompanyAndCurrency((int) $company->id, Currency::normalize($currency));
             if ($wallet === null) {
                 throw new InvalidArgumentException('Portefeuille non trouvé pour cette devise.');

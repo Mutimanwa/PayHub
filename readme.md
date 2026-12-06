@@ -2,7 +2,7 @@
 
 PayHub est une API REST **multi-tenant** qui permet à des entreprises (marchands, plateformes SaaS) d'accepter des paiements via plusieurs prestataires de paiement (Mobile Money — Lumicash, Ecocash, Orange Money, M-Pesa, MTN — et PSP internationaux comme Stripe) derrière **une seule API**, avec clés d'API par environnement, webhooks, portefeuille marchand, remboursements, frais et piste d'audit.
 
-> **État du projet** : **M0 (socle & CI)**, **M1 (sécurité, RBAC & isolation multi-tenant)** et **M2 (montants entiers, wallet atomique, ledger en partie double & idempotence)** sont **livrés et vérifiés** (119 tests / 864 assertions, Pint + PHPStan niv. 5 à 0 erreur). Les prochains jalons sont **M3** (drivers PSP réels sandbox, files de webhooks & exécution PSP des remboursements), **M4** (OpenAPI complet, kit Postman & DX) et **M5** (staging → production & exploitation), selon [`docs/Plan-de-correction-et-mise-en-marche.md`](docs/Plan-de-correction-et-mise-en-marche.md). **Ne pas brancher de fonds réels en production avant la clôture de M3 à M5.**
+> **État du projet** : **M0 (socle & CI)**, **M1 (sécurité, RBAC & isolation multi-tenant)** et **M2 (montants entiers, wallet atomique, ledger en partie double & idempotence)** sont **livrés et vérifiés** (124 tests / 883 assertions, Pint + PHPStan niv. 5 à 0 erreur). Les prochains jalons sont **M3** (drivers PSP réels sandbox, files de webhooks & exécution PSP des remboursements), **M4** (OpenAPI complet, kit Postman & DX) et **M5** (staging → production & exploitation), selon [`docs/Plan-de-correction-et-mise-en-marche.md`](docs/Plan-de-correction-et-mise-en-marche.md). **Ne pas brancher de fonds réels en production avant la clôture de M3 à M5.**
 
 ---
 
@@ -258,7 +258,7 @@ php artisan test
 - `php artisan migrate:fresh --seed --force` (SQLite) : **OK** ; les 49 modèles de domaine pointent tous vers une table existante (vérifié par test automatisé) ;
 - `vendor/bin/pint --test` : **OK** ;
 - `vendor/bin/phpstan analyse` (niveau 5) : **0 erreur, 0 classe/méthode inconnue, aucune baseline** ;
-- `php artisan test` : **119 tests / 864 assertions** (authentification & onboarding M1, isolation multi-tenant, guard `api-key`, signatures webhooks entrantes, moteur de paiement & idempotence, `Money`/frais BIF & USD, concurrence wallet & contraintes `CHECK`, équilibre/rollback du ledger, cycle complet remboursements & payouts, seeders, intégrité du schéma, reporting, checkout, intents, fraude, notifications, dashboard admin).
+- `php artisan test` : **124 tests / 883 assertions** (authentification & onboarding M1, isolation multi-tenant, guard `api-key`, signatures webhooks entrantes, moteur de paiement & idempotence, `Money`/frais BIF & USD, concurrence wallet & contraintes `CHECK`, équilibre/rollback du ledger, cycle complet remboursements & payouts, seeders, intégrité du schéma, reporting, checkout, intents, fraude, notifications, dashboard admin).
 
 La CI GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) exécute sur chaque push/PR :
 1. **Qualité & SQLite** : `composer validate --strict` → `pint --test` → `phpstan analyse` → `migrate:fresh --seed` + vérification des routes → `php artisan test` ;

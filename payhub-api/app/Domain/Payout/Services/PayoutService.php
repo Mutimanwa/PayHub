@@ -15,12 +15,12 @@ use App\Domain\Payout\Models\Payout;
 use App\Domain\Payout\Repositories\PayoutRepository;
 use App\Domain\Provider\Models\CompanyProvider;
 use App\Domain\Wallet\Services\WalletService;
+use App\Shared\Database\Transactions;
 use App\Shared\Enums\PayoutStatus;
 use App\Shared\Enums\WalletTransactionType;
 use App\Shared\Exceptions\InsufficientFundsException;
 use App\Shared\Support\Currency;
 use App\Shared\Support\Money;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -39,7 +39,7 @@ class PayoutService
      */
     public function createPayout(Company $company, array $data): Payout
     {
-        return DB::transaction(function () use ($company, $data): Payout {
+        return Transactions::run(function () use ($company, $data): Payout {
             $currency = Currency::normalize((string) ($data['currency'] ?? $company->default_currency ?? 'EUR'));
             $amountMinor = $this->extractMinor($data['amount'] ?? null);
             $reference = $this->generateReference();
@@ -82,7 +82,7 @@ class PayoutService
             }
 
             return $payout;
-        }, 5);
+        });
     }
 
     private function generateReference(): string
@@ -92,7 +92,7 @@ class PayoutService
 
     public function processPayout(Payout $payout): Payout
     {
-        return DB::transaction(function () use ($payout): Payout {
+        return Transactions::run(function () use ($payout): Payout {
             $locked = Payout::withoutTenancy()->whereKey($payout->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $locked->status->canBeCancelled()) {
@@ -103,7 +103,7 @@ class PayoutService
             $this->postDisbursement($locked);
 
             return $locked->refresh();
-        }, 5);
+        });
     }
 
     /**
@@ -112,7 +112,7 @@ class PayoutService
      */
     public function completePayout(Payout $payout, ?string $providerPayoutId = null): Payout
     {
-        return DB::transaction(function () use ($payout, $providerPayoutId): Payout {
+        return Transactions::run(function () use ($payout, $providerPayoutId): Payout {
             $locked = Payout::withoutTenancy()
                 ->whereKey($payout->getKey())
                 ->lockForUpdate()
@@ -144,7 +144,7 @@ class PayoutService
             $locked->markAsCompleted($providerPayoutId);
 
             return $locked->refresh();
-        }, 5);
+        });
     }
 
     /**
@@ -152,7 +152,7 @@ class PayoutService
      */
     public function failPayout(Payout $payout, string $reason): Payout
     {
-        return DB::transaction(function () use ($payout, $reason): Payout {
+        return Transactions::run(function () use ($payout, $reason): Payout {
             $locked = Payout::withoutTenancy()
                 ->whereKey($payout->getKey())
                 ->lockForUpdate()
@@ -182,7 +182,7 @@ class PayoutService
             $locked->markAsFailed($reason);
 
             return $locked->refresh();
-        }, 5);
+        });
     }
 
     /**
@@ -190,7 +190,7 @@ class PayoutService
      */
     public function cancelPayout(Payout $payout): Payout
     {
-        return DB::transaction(function () use ($payout): Payout {
+        return Transactions::run(function () use ($payout): Payout {
             $locked = Payout::withoutTenancy()
                 ->whereKey($payout->getKey())
                 ->lockForUpdate()
@@ -219,7 +219,7 @@ class PayoutService
             );
 
             return $locked->refresh();
-        }, 5);
+        });
     }
 
     /**

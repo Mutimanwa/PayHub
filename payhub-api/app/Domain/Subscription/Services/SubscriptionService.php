@@ -12,12 +12,12 @@ use App\Domain\Payment\Services\PaymentEngineService;
 use App\Domain\Subscription\Models\Subscription;
 use App\Domain\Subscription\Models\SubscriptionInvoice;
 use App\Domain\Subscription\Repositories\SubscriptionRepository;
+use App\Shared\Database\Transactions;
 use App\Shared\Enums\PaymentStatus;
 use App\Shared\Enums\SubscriptionInterval;
 use App\Shared\Enums\SubscriptionStatus;
 use App\Shared\Rules\MinorAmount;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class SubscriptionService
@@ -32,7 +32,7 @@ class SubscriptionService
      */
     public function createSubscription(Company $company, array $data): Subscription
     {
-        return DB::transaction(function () use ($company, $data) {
+        return Transactions::run(function () use ($company, $data) {
             // Valider les données
             $validated = $this->validateSubscriptionData($data);
 
@@ -181,7 +181,7 @@ class SubscriptionService
      */
     public function processInvoicePayment(SubscriptionInvoice $invoice, array $paymentData): array
     {
-        return DB::transaction(function () use ($invoice, $paymentData) {
+        return Transactions::run(function () use ($invoice, $paymentData) {
             if (! $invoice->canBePaid()) {
                 return [
                     'success' => false,

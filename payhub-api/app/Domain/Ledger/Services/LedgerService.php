@@ -21,6 +21,7 @@ use App\Domain\Ledger\Models\LedgerEntry;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Wallet\Models\Wallet;
+use App\Shared\Database\Transactions;
 use App\Shared\Exceptions\UnbalancedLedgerException;
 use App\Shared\Support\Currency;
 use App\Shared\Support\Money;
@@ -182,7 +183,7 @@ class LedgerService
 
         // Auto-atomique : en appel direct comme en appel imbriqué (savepoint) depuis WalletService,
         // aucun compte ni aucune ligne ne survivent à un échec du contrôle d'équilibre.
-        return DB::transaction(function () use ($companyId, $currency, $postings, $options, $transactionUuid): array {
+        return Transactions::run(function () use ($companyId, $currency, $postings, $options, $transactionUuid): array {
             // 1. Pré-lecture idempotente AVANT toute résolution/création de compte.
             $existing = LedgerEntry::withoutTenancy()
                 ->where('transaction_uuid', $transactionUuid)
@@ -323,7 +324,7 @@ class LedgerService
                 'entries' => $entries,
                 'replayed' => false,
             ];
-        }, 5);
+        });
     }
 
     /**
@@ -380,7 +381,7 @@ class LedgerService
             throw new InvalidArgumentException('Cette écriture est déjà validée (comptabilisée en partie double).');
         }
 
-        DB::transaction(function () use ($entry): void {
+        Transactions::run(function () use ($entry): void {
             LedgerEntry::withoutTenancy()
                 ->where('transaction_uuid', (string) $entry->transaction_uuid)
                 ->update(['status' => 'posted', 'updated_at' => now()]);
@@ -413,7 +414,7 @@ class LedgerService
             'wallet_id' => $line->wallet_id !== null ? (int) $line->wallet_id : null,
         ])->all();
 
-        return DB::transaction(function () use ($entry, $originalLines, $postings, $reason): array {
+        return Transactions::run(function () use ($entry, $originalLines, $postings, $reason): array {
             // Résolution directe par account_id (comptes déjà existants).
             $accounts = LedgerAccount::withoutTenancy()
                 ->whereIn('id', $originalLines->pluck('account_id')->all())
@@ -439,7 +440,7 @@ class LedgerService
                 'source_type' => 'ledger_reversal',
                 'source_id' => (string) $entry->transaction_uuid,
             ]);
-        }, 5);
+        });
     }
 
     /**

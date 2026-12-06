@@ -13,6 +13,7 @@ use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Repositories\PaymentRepository;
 use App\Domain\Provider\Services\CompanyProviderService;
 use App\Domain\Wallet\Services\WalletService;
+use App\Shared\Database\Transactions;
 use App\Shared\Enums\PaymentEnvironment;
 use App\Shared\Enums\PaymentStatus;
 use App\Shared\Enums\WalletTransactionType;
@@ -23,7 +24,6 @@ use App\Shared\Support\IdempotencyHasher;
 use App\Shared\Support\Money;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -83,9 +83,8 @@ class PaymentEngineService
         }
 
         try {
-            $payment = DB::transaction(
+            $payment = Transactions::run(
                 fn (): Payment => $this->persistNewPayment($company, $data, $idempotencyKey),
-                5
             );
 
             return ['payment' => $payment, 'replayed' => false];
@@ -325,7 +324,7 @@ class PaymentEngineService
      */
     public function processPayment(Payment $payment): Payment
     {
-        return DB::transaction(function () use ($payment): Payment {
+        return Transactions::run(function () use ($payment): Payment {
             $locked = Payment::withoutTenancy()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $locked->status->canTransitionTo(PaymentStatus::PROCESSING)) {
@@ -335,7 +334,7 @@ class PaymentEngineService
             $locked->transitionTo(PaymentStatus::PROCESSING, 'Traitement en cours');
 
             return $locked->refresh();
-        }, 5);
+        });
     }
 
     /**
@@ -348,7 +347,7 @@ class PaymentEngineService
      */
     public function confirmPayment(Payment $payment, array $data = []): Payment
     {
-        return DB::transaction(function () use ($payment, $data): Payment {
+        return Transactions::run(function () use ($payment, $data): Payment {
             $locked = Payment::withoutTenancy()
                 ->whereKey($payment->getKey())
                 ->lockForUpdate()
@@ -421,12 +420,12 @@ class PaymentEngineService
             );
 
             return $locked->refresh();
-        }, 5);
+        });
     }
 
     public function failPayment(Payment $payment, string $reason): Payment
     {
-        return DB::transaction(function () use ($payment, $reason): Payment {
+        return Transactions::run(function () use ($payment, $reason): Payment {
             $locked = Payment::withoutTenancy()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->status === PaymentStatus::FAILED || $locked->isFinal() || $locked->status === PaymentStatus::REFUND_PENDING) {
@@ -441,12 +440,12 @@ class PaymentEngineService
             $locked->transitionTo(PaymentStatus::FAILED, $reason);
 
             return $locked->refresh();
-        }, 5);
+        });
     }
 
     public function cancelPayment(Payment $payment, ?string $reason = null): Payment
     {
-        return DB::transaction(function () use ($payment, $reason): Payment {
+        return Transactions::run(function () use ($payment, $reason): Payment {
             $locked = Payment::withoutTenancy()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->status === PaymentStatus::CANCELLED) {
@@ -460,7 +459,7 @@ class PaymentEngineService
             $locked->transitionTo(PaymentStatus::CANCELLED, $reason ?? 'Annulé par l\'utilisateur');
 
             return $locked->refresh();
-        }, 5);
+        });
     }
 
     /**
@@ -478,7 +477,7 @@ class PaymentEngineService
         }
 
         if ($payment->expires_at && $payment->expires_at->isPast()) {
-            $payment = DB::transaction(function () use ($payment): Payment {
+            $payment = Transactions::run(function () use ($payment): Payment {
                 $locked = Payment::withoutTenancy()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
                 if (! $locked->isFinal() && $locked->expires_at && $locked->expires_at->isPast()) {
                     $locked->transitionTo(PaymentStatus::EXPIRED, 'Délai de paiement expiré');

@@ -12,10 +12,10 @@ use App\Domain\Payment\Services\PaymentEngineService;
 use App\Domain\PaymentIntent\Models\PaymentIntent;
 use App\Domain\PaymentIntent\Repositories\PaymentIntentRepository;
 use App\Domain\Provider\Services\CompanyProviderService;
+use App\Shared\Database\Transactions;
 use App\Shared\Enums\PaymentIntentStatus;
 use App\Shared\Enums\PaymentStatus;
 use App\Shared\Rules\MinorAmount;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -32,7 +32,7 @@ class PaymentIntentService
      */
     public function createIntent(Company $company, array $data): PaymentIntent
     {
-        return DB::transaction(function () use ($company, $data) {
+        return Transactions::run(function () use ($company, $data) {
             // Valider les données
             $validated = $this->validateIntentData($data);
 
@@ -182,7 +182,7 @@ class PaymentIntentService
 
         $intent = $validation['intent'];
 
-        return DB::transaction(function () use ($intent, $paymentData) {
+        return Transactions::run(function () use ($intent, $paymentData) {
             // Vérifier que l'intention peut être confirmée
             if (! $intent->canBeConfirmed()) {
                 return [

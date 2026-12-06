@@ -13,11 +13,11 @@ use App\Domain\Payment\Models\Payment;
 use App\Domain\Refund\Models\Refund;
 use App\Domain\Refund\Repositories\RefundRepository;
 use App\Domain\Wallet\Services\WalletService;
+use App\Shared\Database\Transactions;
 use App\Shared\Enums\PaymentStatus;
 use App\Shared\Enums\RefundStatus;
 use App\Shared\Enums\WalletTransactionType;
 use App\Shared\Support\Money;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -36,7 +36,7 @@ class RefundService
      */
     public function createRefund(Payment $payment, array $data): Refund
     {
-        return DB::transaction(function () use ($payment, $data): Refund {
+        return Transactions::run(function () use ($payment, $data): Refund {
             $lockedPayment = Payment::withoutTenancy()
                 ->whereKey($payment->getKey())
                 ->lockForUpdate()
@@ -74,7 +74,7 @@ class RefundService
             );
 
             return $refund;
-        }, 5);
+        });
     }
 
     /**
@@ -104,7 +104,7 @@ class RefundService
 
     public function processRefund(Refund $refund): Refund
     {
-        return DB::transaction(function () use ($refund): Refund {
+        return Transactions::run(function () use ($refund): Refund {
             $locked = Refund::withoutTenancy()->whereKey($refund->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $locked->status->canBeCancelled()) {
@@ -121,7 +121,7 @@ class RefundService
             }
 
             return $locked->refresh();
-        }, 5);
+        });
     }
 
     /**
@@ -131,7 +131,7 @@ class RefundService
      */
     public function completeRefund(Refund $refund, ?string $providerRefundId = null): Refund
     {
-        return DB::transaction(function () use ($refund, $providerRefundId): Refund {
+        return Transactions::run(function () use ($refund, $providerRefundId): Refund {
             $locked = Refund::withoutTenancy()
                 ->whereKey($refund->getKey())
                 ->lockForUpdate()
@@ -179,12 +179,12 @@ class RefundService
             }
 
             return $locked->refresh();
-        }, 5);
+        });
     }
 
     public function failRefund(Refund $refund, string $reason): Refund
     {
-        return DB::transaction(function () use ($refund, $reason): Refund {
+        return Transactions::run(function () use ($refund, $reason): Refund {
             $locked = Refund::withoutTenancy()->whereKey($refund->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->status->isFinal()) {
@@ -204,12 +204,12 @@ class RefundService
             }
 
             return $locked->refresh();
-        }, 5);
+        });
     }
 
     public function cancelRefund(Refund $refund): Refund
     {
-        return DB::transaction(function () use ($refund): Refund {
+        return Transactions::run(function () use ($refund): Refund {
             $locked = Refund::withoutTenancy()->whereKey($refund->getKey())->lockForUpdate()->firstOrFail();
             if ($locked->status->isFinal()) {
                 return $locked;
@@ -223,7 +223,7 @@ class RefundService
             }
 
             return $locked->refresh();
-        }, 5);
+        });
     }
 
     public function getRefundsForPayment(int $paymentId): array

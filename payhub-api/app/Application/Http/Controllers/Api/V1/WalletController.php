@@ -17,10 +17,10 @@ use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\Repositories\WalletRepository;
 use App\Domain\Wallet\Repositories\WalletTransactionRepository;
 use App\Domain\Wallet\Services\WalletService;
+use App\Shared\Database\Transactions;
 use App\Shared\Support\Currency;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class WalletController extends Controller
 {
@@ -54,7 +54,7 @@ class WalletController extends Controller
         $currency = Currency::normalize((string) $request->input('currency'));
         $initialMinor = $request->integer('balance', 0);
 
-        $wallet = DB::transaction(function () use ($company, $currency, $initialMinor, $request): Wallet {
+        $wallet = Transactions::run(function () use ($company, $currency, $initialMinor, $request): Wallet {
             $wallet = $this->walletService->createWallet($company, $currency);
 
             if ($initialMinor > 0) {
@@ -75,7 +75,7 @@ class WalletController extends Controller
             }
 
             return $wallet->refresh();
-        }, 5);
+        });
 
         return response()->json([
             'success' => true,
