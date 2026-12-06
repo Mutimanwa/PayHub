@@ -629,8 +629,11 @@ class WalletLedgerConcurrencyTest extends TestCase
             fclose($pipesByWorker[$i][2]);
             $exit = proc_close($proc);
             $trimmed = trim($out);
-            $this->assertNotSame('', $trimmed, "Worker {$i} (exit {$exit}) stderr: {$err}");
-            $results[$i] = $trimmed;
+            $stderr = trim($err);
+            $this->assertNotSame('', $trimmed, "Worker {$i} (exit {$exit}) stderr: {$stderr}");
+            $results[$i] = ($exit !== 0 || $trimmed === 'error') && $stderr !== ''
+                ? $trimmed.' ['.$stderr.']'
+                : $trimmed;
         }
 
         return $results;
