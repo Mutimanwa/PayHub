@@ -123,25 +123,30 @@ class SchemaIntegrityTest extends TestCase
             'paid_at' => now(),
         ]);
 
-        Refund::create([
+        $from = now()->subDays(4)->toDateString();
+        $to = now()->toDateString();
+        $evening = now()->startOfDay()->setTime(18, 45, 12);
+
+        $refund = Refund::create([
             'uuid' => (string) Str::uuid(),
             'payment_id' => $payment->id,
             'amount' => 10,
             'reason' => 'Test fin de journée',
             'status' => 'pending',
             'reference' => 'ref_eod_test',
-            'created_at' => '2026-12-05 18:45:12',
         ]);
+        // created_at n'est pas mass-assignable sur Refund : on le fixe explicitement en fin de journée.
+        $refund->forceFill(['created_at' => $evening])->save();
 
         DailySummary::create([
             'company_id' => $company->id,
-            'date' => '2026-12-05',
+            'date' => $to,
             'total_payments' => 1,
             'total_amount' => 100,
         ]);
 
-        $this->assertSame(1, Refund::query()->betweenDates('2026-12-01', '2026-12-05')->count());
-        $this->assertSame(1, DailySummary::query()->betweenDates('2026-12-01', '2026-12-05')->count());
+        $this->assertSame(1, Refund::query()->betweenDates($from, $to)->count());
+        $this->assertSame(1, DailySummary::query()->betweenDates($from, $to)->count());
     }
 
     public function test_provider_analytics_report_uses_portable_bindings_and_hits_cache_on_second_call(): void

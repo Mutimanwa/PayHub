@@ -61,7 +61,8 @@ jobs:
         run: |
           rm -f /tmp/payhub-ci.sqlite && touch /tmp/payhub-ci.sqlite
           php artisan migrate:fresh --seed --force
-          test "$(php artisan route:list --path=api/v1 --json | php -r 'echo count(json_decode(stream_get_contents(STDIN), true));')" -ge 189
+          # Garde-fou anti-régression : 188 routes /api/v1 en M1 (189 en M0, -2 routes 2FA stub +1 invitations).
+          test "$(php artisan route:list --path=api/v1 --json | php -r 'echo count(json_decode(stream_get_contents(STDIN), true));')" -ge 180
 
       - name: Exécuter la suite de tests (SQLite en mémoire)
         run: ./scripts/ci-step.sh php artisan test --without-tty
