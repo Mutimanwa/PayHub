@@ -10,6 +10,7 @@ use App\Application\Http\Controllers\Controller;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\PaymentIntent\Models\PaymentIntent;
 use App\Domain\PaymentIntent\Services\PaymentIntentService;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -60,9 +61,11 @@ class PaymentIntentController extends Controller
     /**
      * Crée une intention de paiement
      */
-    public function store(Request $request, int $companyId): JsonResponse
+    public function store(Request $request): JsonResponse
     {
+        $companyId = app(TenantContext::class)->companyId() ?? (int) $request->input('company_id');
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $intent = $this->paymentIntentService->createIntent($company, $request->all());
 
@@ -86,9 +89,11 @@ class PaymentIntentController extends Controller
     /**
      * Affiche les détails d'une intention
      */
-    public function show(int $companyId, string $uuid): JsonResponse
+    public function show(string $uuid): JsonResponse
     {
+        $companyId = app(TenantContext::class)->companyId();
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $intent = PaymentIntent::where('company_id', $companyId)
             ->where('uuid', $uuid)
             ->with(['provider', 'payment'])
@@ -121,9 +126,12 @@ class PaymentIntentController extends Controller
     /**
      * Confirme une intention de paiement
      */
-    public function confirm(Request $request, int $companyId, string $uuid): JsonResponse
+    public function confirm(Request $request, string $uuid): JsonResponse
     {
-        $company = Company::findOrFail($companyId);
+        // Fait échouer en 404 avant toute validation si l'intention appartient à un autre tenant.
+        PaymentIntent::where('uuid', $uuid)->firstOrFail();
+        $company = Company::findOrFail(app(TenantContext::class)->companyId());
+        $this->authorize('view', $company);
 
         $request->validate([
             'client_secret' => ['required', 'string'],
@@ -167,9 +175,11 @@ class PaymentIntentController extends Controller
     /**
      * Annule une intention de paiement
      */
-    public function cancel(Request $request, int $companyId, string $uuid): JsonResponse
+    public function cancel(Request $request, string $uuid): JsonResponse
     {
-        $company = Company::findOrFail($companyId);
+        PaymentIntent::where('uuid', $uuid)->firstOrFail();
+        $company = Company::findOrFail(app(TenantContext::class)->companyId());
+        $this->authorize('view', $company);
 
         $request->validate([
             'client_secret' => ['required', 'string'],

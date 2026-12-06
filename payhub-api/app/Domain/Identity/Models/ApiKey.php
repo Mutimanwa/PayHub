@@ -10,6 +10,7 @@ namespace App\Domain\Identity\Models;
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\ApiKeyEnvironment;
 use App\Shared\Enums\ApiKeyStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Database\Factories\ApiKeyFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ApiKey extends Model
 {
-    use HasFactory, SoftDeletes;
+    use BelongsToCompany, HasFactory, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -136,9 +137,29 @@ class ApiKey extends Model
      */
     public function markAsUsed(): void
     {
-        if (! $this->last_used_at || $this->last_used_at->diffInSeconds(now()) >= 60) {
-            $this->forceFill(['last_used_at' => now()])->save();
+        $now = now();
+
+        // Comparaison absolue (diffInSeconds est signé sous Carbon 3) : au plus 1 UPDATE / minute.
+        if ($this->last_used_at !== null && ! $this->last_used_at->lt($now->copy()->subMinute())) {
+            return;
         }
+
+        $this->forceFill(['last_used_at' => $now]);
+
+        // UPDATE ciblé sans déclencher les événements modèle ni dépendre d'un scope tenant.
+        static::withoutTenancy()->whereKey($this->id)->update(['last_used_at' => $now]);
+    }
+
+    /**
+     * Vérifie la cohérence entre les préfixes pk_/sk_ et l'environnement déclaré de la clé.
+     */
+    public function matchesKeyPair(string $publicKey, string $secretKey): bool
+    {
+        $isProduction = $this->environment === ApiKeyEnvironment::PRODUCTION->value;
+
+        return $isProduction
+            ? (str_starts_with($publicKey, 'pk_live_') && str_starts_with($secretKey, 'sk_live_'))
+            : (str_starts_with($publicKey, 'pk_test_') && str_starts_with($secretKey, 'sk_test_'));
     }
 
     /**

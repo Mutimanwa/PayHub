@@ -7,11 +7,14 @@
 namespace App\Domain\Merchant\Models;
 
 use App\Domain\Provider\Models\Provider;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CompanySetting extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */

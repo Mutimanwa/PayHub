@@ -11,6 +11,7 @@ use App\Domain\Payment\Models\Payment;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Shared\Enums\RefundStatus;
 use App\Shared\Support\DateRange;
+use App\Shared\Tenancy\BelongsToCompany;
 use App\Shared\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Refund extends Model
 {
-    use HasUuid;
+    use BelongsToCompany, HasUuid;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -179,5 +180,10 @@ class Refund extends Model
     public function scopeBetweenDates($query, string $start, string $end)
     {
         return $query->whereBetween('created_at', DateRange::timestamps($start, $end));
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'payment';
     }
 }

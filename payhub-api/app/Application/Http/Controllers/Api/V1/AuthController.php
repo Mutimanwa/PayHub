@@ -125,7 +125,7 @@ class AuthController extends Controller
 
         // TODO (M3): envoyer le lien par notification email en queue au lieu d'exposer le token en local.
         $payload = [];
-        if (app()->environment(['local', 'testing'])) {
+        if ($token !== null && app()->environment(['local', 'testing'])) {
             $payload['reset_token'] = $token;
         }
 

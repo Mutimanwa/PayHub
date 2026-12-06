@@ -11,6 +11,7 @@ use App\Domain\Merchant\Models\Company;
 use App\Domain\Merchant\Repositories\CompanyRepository;
 use App\Domain\Merchant\Repositories\CompanySettingRepository;
 use App\Shared\Enums\CompanyStatus;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Validation\ValidationException;
 
 class CompanyService
@@ -38,16 +39,18 @@ class CompanyService
         // Créer l'entreprise
         $company = $this->companyRepository->create($data);
 
-        // Créer les paramètres par défaut
-        $this->settingRepository->updateOrCreate($company->id, [
-            'timezone' => $data['timezone'] ?? config('app.timezone'),
-            'currency' => $data['default_currency'] ?? 'EUR',
-            'language' => $data['language'] ?? config('app.locale'),
-            'notifications_enabled' => true,
-        ]);
+        // Initialiser les ressources internes dans le contexte de la NOUVELLE entreprise,
+        // même si l'appelant était un administrateur positionné sur un autre tenant.
+        app(TenantContext::class)->runForCompany($company, function () use ($company, $data): void {
+            $this->settingRepository->updateOrCreate($company->id, [
+                'timezone' => $data['timezone'] ?? config('app.timezone'),
+                'currency' => $data['default_currency'] ?? 'EUR',
+                'language' => $data['language'] ?? config('app.locale'),
+                'notifications_enabled' => true,
+            ]);
 
-        // Créer le wallet par défaut
-        $this->createDefaultWallet($company);
+            $this->createDefaultWallet($company);
+        });
 
         return $company;
     }
@@ -149,11 +152,7 @@ class CompanyService
      */
     public function getCompanyStats(int $companyId): array
     {
-        $company = $this->companyRepository->findById($companyId);
-
-        if (! $company) {
-            throw new \InvalidArgumentException('Entreprise non trouvée.');
-        }
+        $company = Company::findOrFail($companyId);
 
         return $this->companyRepository->getStats($company);
     }

@@ -13,6 +13,7 @@ use App\Domain\Fee\Repositories\FeeRepository;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Provider\Models\Provider;
 use App\Shared\Enums\FeeType;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -36,7 +37,9 @@ class FeeController extends Controller
             'fee_type' => ['nullable', 'string', Rule::in(array_column(FeeType::cases(), 'value'))],
         ]);
 
-        $company = Company::findOrFail($request->input('company_id'));
+        $tenantCompanyId = app(TenantContext::class)->companyId() ?? (int) $request->input('company_id');
+        $company = Company::findOrFail($tenantCompanyId);
+        $this->authorize('view', $company);
         $provider = null;
 
         if ($request->has('provider_id')) {
@@ -64,6 +67,7 @@ class FeeController extends Controller
     public function index(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $rules = $this->feeRepository->getByCompanyId($companyId);
 
         return response()->json([
@@ -78,6 +82,7 @@ class FeeController extends Controller
     public function store(Request $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $validated = $request->validate([
             'provider_id' => ['nullable', 'integer', 'exists:providers,id'],
@@ -106,6 +111,7 @@ class FeeController extends Controller
     public function update(Request $request, int $companyId, int $ruleId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $rule = FeeRule::where('company_id', $companyId)
             ->findOrFail($ruleId);
 
@@ -134,6 +140,7 @@ class FeeController extends Controller
     public function destroy(int $companyId, int $ruleId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $rule = FeeRule::where('company_id', $companyId)
             ->findOrFail($ruleId);
 
@@ -151,6 +158,7 @@ class FeeController extends Controller
     public function activate(int $companyId, int $ruleId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $rule = FeeRule::where('company_id', $companyId)
             ->findOrFail($ruleId);
 
@@ -168,6 +176,7 @@ class FeeController extends Controller
     public function deactivate(int $companyId, int $ruleId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $rule = FeeRule::where('company_id', $companyId)
             ->findOrFail($ruleId);
 

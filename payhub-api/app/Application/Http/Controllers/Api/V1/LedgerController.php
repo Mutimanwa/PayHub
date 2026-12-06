@@ -27,6 +27,7 @@ class LedgerController extends Controller
     public function index(int $companyId, Request $request): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $perPage = $request->input('per_page', 15);
 
         $entries = $this->ledgerService->getEntriesByCompany($companyId, $perPage);
@@ -49,6 +50,7 @@ class LedgerController extends Controller
     public function store(Request $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $validated = $request->validate([
             'wallet_id' => ['required', 'integer', 'exists:wallets,id'],
@@ -84,6 +86,7 @@ class LedgerController extends Controller
     public function show(int $companyId, int $entryId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $entry = LedgerEntry::where('company_id', $companyId)
             ->with(['wallet'])
             ->findOrFail($entryId);
@@ -100,6 +103,7 @@ class LedgerController extends Controller
     public function post(int $companyId, int $entryId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $entry = LedgerEntry::where('company_id', $companyId)
             ->findOrFail($entryId);
 
@@ -118,6 +122,7 @@ class LedgerController extends Controller
     public function void(int $companyId, int $entryId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $entry = LedgerEntry::where('company_id', $companyId)
             ->findOrFail($entryId);
 
@@ -136,6 +141,7 @@ class LedgerController extends Controller
     public function balance(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $balance = $this->ledgerService->getLedgerBalance($company);
 
         return response()->json([

@@ -11,6 +11,11 @@ class AuditPolicy
 {
     use HandlesAuthorization;
 
+    public function before(User $user, string $ability): ?bool
+    {
+        return $user->isPlatformAdmin() ? true : null;
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->hasPermission(PermissionEnum::VIEW_AUDIT_LOGS->value);
@@ -18,11 +23,8 @@ class AuditPolicy
 
     public function view(User $user, AuditLog $log): bool
     {
-        if ($user->role?->name === 'super_admin') {
-            return true;
-        }
 
-        if ($user->company_id === $log->company_id) {
+        if ($user->belongsToCompany($log->company_id)) {
             return $user->hasPermission(PermissionEnum::VIEW_AUDIT_LOGS->value);
         }
 

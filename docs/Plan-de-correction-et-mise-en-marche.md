@@ -97,26 +97,26 @@ php artisan test                              # suite verte
 > - `php artisan test` : **52 tests, 268 assertions, 0 échec, 0 erreur** (~5 s).
 > - Livrables additionnels : `scripts/install.sh` (ex-`instal.sh`), `Dockerfile` PHP 8.3 (extensions `gd`/`intl`/`redis` complètes), `docker/entrypoint.sh` non destructif, `docker-compose.yml` avec healthchecks et identifiants non-root configurables, `.dockerignore`, `.env.example` complété, `readme.md` racine et `payhub-api/README.md` réécrits.
 
-### M1 — Sécurité, Authentification & Isolation Multi-Tenant (5 jh)
+### M1 — Sécurité, Authentification & Isolation Multi-Tenant (5 jh) — ✅ LIVRÉ
 
 **Objectif :** aucune fuite de données entre entreprises, aucune élévation de privilèges, authentification marchand par clés API fonctionnelle.
 
 #### Tâches
-- [ ] **Inscription & gestion des comptes**
+- [x] **Inscription & gestion des comptes**
   - Retirer `role_id` et `company_id` de `RegisterRequest` et `AuthService::register()`.
   - Définir le flux d'onboarding : inscription → création d'une `Company` (`status = pending`) + ligne `company_users` avec rôle `merchant_owner` (ou invitation acceptée via token signé pour rejoindre une entreprise existante).
   - Retirer le contournement global trop large dans `AuthServiceProvider` (`Gate::before` : réserver `super_admin` à un compte plateforme sans `company_id`, vérifié explicitement).
-- [ ] **Résolution du tenant & autorisation (D1 / D2)**
+- [x] **Résolution du tenant & autorisation (D1 / D2)**
   - Middleware `ResolveTenant` : résout le `Company` depuis la clé API **ou** depuis `X-Company-Id` + `company_users` (sinon l'unique entreprise de l'utilisateur). Répond `403` si l'utilisateur n'appartient pas à l'entreprise.
   - Stocker le tenant dans un `TenantContext` injectable (`app(TenantContext::class)->company()`).
   - Trait `BelongsToCompany` (Global Scope Eloquent) appliqué à `Payment`, `Refund`, `Payout`, `Wallet`, `Customer`, `ApiKey`, `MerchantWebhookEndpoint`, `Subscription`, `FraudAlert`, `AuditLog`… (désactivé uniquement dans les commandes admin explicites).
   - Appeler `$this->authorize(...)` dans tous les contrôleurs ; corriger `CompanyPolicy::view()` (refuser un utilisateur d'une autre entreprise même s'il possède la permission `view_companies`).
   - Middleware `permission:{name}` maison vérifiant les permissions du rôle **dans l'entreprise courante** ; créer les permissions manquantes (ex. `cancel_payment`, `configure_provider` sont très utilisées dans les routes).
-- [ ] **Guard `api-key`**
+- [x] **Guard `api-key`**
   - Implémenter `Auth::viaRequest('api-key', ...)` dans `AuthServiceProvider` : validation `X-PUBLIC-KEY` + `X-SECRET-KEY` (`Hash::check`), statut actif, expiration, `ip_whitelist`, scopes de la clé (`permissions`), rate limit dédié par clé (`rate_limit` de `api_keys`).
   - Mettre à jour `last_used_at` de façon asynchrone/throttlée (éviter une écriture SQL à chaque appel).
   - Vérifier que `payments.environment` correspond à l'environnement de la clé (`pk_test_` → `sandbox`, `pk_live_` → `production`).
-- [ ] **Sécurisation des webhooks entrants**
+- [x] **Sécurisation des webhooks entrants**
   - `VerifyWebhookSignatureMiddleware` : **refuser par défaut (`401`) si aucun secret n'est configuré** (exception explicite réservée au driver `fake` en `local`/`testing`).
   - Déléguer la vérification de signature au driver du PSP (voir M3) au lieu d'un HMAC générique unique.
   - Ajouter une protection anti-rejeu (fenêtre de tolérance timestamp, ex. ±5 min pour Stripe) et dédupliquer sur l'identifiant d'événement fournisseur (`UNIQUE(provider_id, external_event_id)` dans `provider_webhooks`).
@@ -127,6 +127,14 @@ php artisan test                              # suite verte
 - Un appel `POST /api/v1/auth/register` avec `role_id = <super_admin>` est ignoré/rejeté et ne confère aucun privilège.
 - Un appel API avec `sk_test_`/`pk_test_` valides fonctionne sans token Sanctum ; avec une mauvaise clé → `401`.
 - Un webhook entrant sans signature ou avec signature invalide → `401`.
+
+> **Résultats mesurés à la clôture de M1 (branche `arena/5dc99510-payhub`) :**
+> - **Noyau multi-tenant (D1/D2)** : `TenantContext` (service `scoped`, vidé en `finally`), middleware `ResolveTenant` (clé API verrouillée sur son entreprise ; `X-Company-Id` / route / input croisés → `403` en cas de conflit ; `company_users` = source de vérité, rôle évalué par entreprise), trait `BelongsToCompany` (Global Scope + auto-remplissage + garde anti-création croisée) appliqué à **39 modèles**.
+> - **Onboarding & RBAC** : `RegisterRequest` rejette (`prohibited` → `422`) `role_id`, `company_id`, `role`, `status`, `is_admin` ; inscription publique = `Company` `pending` + `merchant_owner` (ou invitation HMAC-SHA256 à usage unique `Cache::pull`, 72 h max, liée à l'email) ; hiérarchie `CompanyUserRole::priority()` sur création/modification/blocage/suppression ; `Gate::before` strictement réservé à `super_admin` global (`company_id === null`) ; `/admin/*` sous middleware `platform` ; 14 policies enregistrées (dont nouvelle `ApiKeyPolicy`).
+> - **Guard `api-key`** : `Auth::viaRequest('api-key')` + `VerifyApiKeyMiddleware` (hash bcrypt, préfixe `sk_test_`/`sk_live_` cohérent, statut, expiration, `ip_whitelist`, scopes, quota dédié par clé, `last_used_at` throttlé) ; une clé API machine ne peut jamais gérer d'utilisateurs, d'autres clés API ou des apps OAuth ; `payments.environment` verrouillé sur l'environnement de la clé et le `mode` du `CompanyProvider`.
+> - **Webhooks entrants fail-closed** : `VerifyWebhookSignatureMiddleware` → `401` sans signature, secret absent, HMAC invalide ou timestamp hors `±300 s` (exception explicite `fake` en `local` uniquement via `PAYHUB_ALLOW_UNSIGNED_FAKE_WEBHOOK=true`) ; délégation `ProviderWebhookVerifierResolver` (`HmacSha256WebhookVerifier`, `StripeWebhookVerifier` `t=…,v1=…`) ; cohérence signature ↔ entreprise ↔ paiement ↔ PSP (`403`/`404`) ; idempotence `UNIQUE(provider_id, external_event_id)` (rejeu → `200` sans retraitement).
+> - **Reliquats corrigés par l'audit/tests** : `AuditService` et `RateLimitMiddleware` n'utilisent plus `company_id` falsifiable de la requête mais `TenantContext` ; `PaymentRepository::findByIdempotencyKey(companyId, key)` scopé explicitement + `UNIQUE(company_id, idempotency_key)` (course critique → `422` propre, aucune collision inter-marchands) ; `CustomerController::show` vérifie l'appartenance du client à l'entreprise de l'URL ; routes `/auth/2fa/*` retirées et `verifyTwoFactor()` fail-closed.
+> - **Vérifications locales** : `composer validate --strict` OK ; `vendor/bin/pint --test` **PASS (342 fichiers)** ; `vendor/bin/phpstan analyse` (niveau 5) **0 erreur, sans baseline** ; `php artisan route:list --path=api/v1` : **188 routes** (−2 routes 2FA stub, +1 `POST /companies/{company}/invitations`) ; `migrate:fresh --seed` SQLite **OK** ; `vendor/bin/phpunit` : **84 tests, 610 assertions, 0 échec** (dont 32 nouveaux tests M1 : `MultiTenancyIsolationTest`, `OnboardingSecurityTest`, `ApiKeyEnvironmentTest`, `IncomingWebhookSecurityTest`).
 
 ---
 

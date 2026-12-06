@@ -28,6 +28,7 @@ class DeveloperController extends Controller
     public function indexApps(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $apps = DeveloperApp::forCompany($companyId)->get();
 
         return response()->json([
@@ -42,6 +43,7 @@ class DeveloperController extends Controller
     public function storeApp(Request $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
@@ -68,6 +70,7 @@ class DeveloperController extends Controller
     public function updateApp(Request $request, int $companyId, int $appId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $app = DeveloperApp::where('company_id', $companyId)
             ->findOrFail($appId);
 
@@ -96,6 +99,7 @@ class DeveloperController extends Controller
     public function destroyApp(int $companyId, int $appId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $app = DeveloperApp::where('company_id', $companyId)
             ->findOrFail($appId);
 
@@ -113,6 +117,7 @@ class DeveloperController extends Controller
     public function activateApp(int $companyId, int $appId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $app = DeveloperApp::where('company_id', $companyId)
             ->findOrFail($appId);
 
@@ -131,6 +136,7 @@ class DeveloperController extends Controller
     public function deactivateApp(int $companyId, int $appId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $app = DeveloperApp::where('company_id', $companyId)
             ->findOrFail($appId);
 
@@ -180,6 +186,7 @@ class DeveloperController extends Controller
     public function stats(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $stats = $this->developerService->getStats($companyId);
 
         return response()->json([

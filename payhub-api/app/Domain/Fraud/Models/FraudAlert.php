@@ -10,11 +10,14 @@ namespace App\Domain\Fraud\Models;
 use App\Domain\Identity\Models\User;
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\FraudAlertStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class FraudAlert extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -168,5 +171,10 @@ class FraudAlert extends Model
     public function scopeForPayment($query, int $paymentId)
     {
         return $query->where('payment_id', $paymentId);
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'payment';
     }
 }

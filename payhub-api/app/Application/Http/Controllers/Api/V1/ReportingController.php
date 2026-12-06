@@ -28,6 +28,7 @@ class ReportingController extends Controller
     public function generate(Request $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $request->validate([
             'type' => ['required', 'string', Rule::in(array_column(ReportType::cases(), 'value'))],
@@ -82,6 +83,7 @@ class ReportingController extends Controller
     public function dashboard(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $summary = $this->reportingService->getDashboardSummary($company);
 
         return response()->json([
@@ -96,6 +98,7 @@ class ReportingController extends Controller
     public function dailySummaries(Request $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $request->validate([
             'start' => ['nullable', 'date'],
@@ -124,6 +127,7 @@ class ReportingController extends Controller
     public function generateSummaries(Request $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $request->validate([
             'days' => ['nullable', 'integer', 'min:1', 'max:365'],
@@ -145,6 +149,7 @@ class ReportingController extends Controller
     public function cleanCache(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $deleted = ReportCache::where('company_id', $company->id)
             ->where('expires_at', '<', now())
             ->delete();

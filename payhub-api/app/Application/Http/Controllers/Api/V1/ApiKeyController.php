@@ -12,21 +12,27 @@ use App\Application\Http\Resources\ApiKeyResource;
 use App\Domain\Identity\Models\ApiKey;
 use App\Domain\Identity\Services\ApiKeyService;
 use App\Domain\Merchant\Models\Company;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ApiKeyController extends Controller
 {
     public function __construct(
-        private readonly ApiKeyService $apiKeyService
+        private readonly ApiKeyService $apiKeyService,
+        private readonly TenantContext $tenantContext
     ) {}
 
     /**
-     * Créer une nouvelle clé API
+     * Créer une nouvelle clé API pour le tenant courant.
      */
     public function store(CreateApiKeyRequest $request): JsonResponse
     {
-        $company = Company::findOrFail($request->input('company_id'));
+        $this->authorize('create', ApiKey::class);
+
+        $companyId = $this->tenantContext->companyId() ?? (int) $request->input('company_id');
+        $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $result = $this->apiKeyService->createApiKey($company, $request->validated());
 
@@ -43,11 +49,14 @@ class ApiKeyController extends Controller
     /**
      * Lister les clés API d'une entreprise
      */
-    public function index(Request $request, int $companyId): JsonResponse
+    public function index(Request $request, int $company): JsonResponse
     {
-        $company = Company::findOrFail($companyId);
+        $this->authorize('viewAny', ApiKey::class);
 
-        $apiKeys = $this->apiKeyService->listApiKeysForCompany($company);
+        $tenant = Company::findOrFail($company);
+        $this->authorize('view', $tenant);
+
+        $apiKeys = $this->apiKeyService->listApiKeysForCompany($tenant);
 
         return response()->json([
             'success' => true,
@@ -67,7 +76,10 @@ class ApiKeyController extends Controller
     public function rotate(Request $request, int $id): JsonResponse
     {
         $apiKey = ApiKey::findOrFail($id);
+        $this->authorize('rotate', $apiKey);
 
+        // Une clé API ne peut pas effectuer sa propre rotation de manière à s'auto-révoquer
+        // sans autorisation explicite : le scope rotate_api_key est vérifié ci-dessus.
         $result = $this->apiKeyService->rotateApiKey($apiKey);
 
         return response()->json([
@@ -86,6 +98,7 @@ class ApiKeyController extends Controller
     public function destroy(int $id): JsonResponse
     {
         $apiKey = ApiKey::findOrFail($id);
+        $this->authorize('revoke', $apiKey);
 
         $this->apiKeyService->revokeApiKey($apiKey);
 

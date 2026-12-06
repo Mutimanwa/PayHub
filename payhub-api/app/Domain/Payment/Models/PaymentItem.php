@@ -7,11 +7,14 @@
 
 namespace App\Domain\Payment\Models;
 
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PaymentItem extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -52,5 +55,10 @@ class PaymentItem extends Model
                 $item->total_price = $item->quantity * $item->unit_price;
             }
         });
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'payment';
     }
 }

@@ -9,6 +9,7 @@ namespace App\Application\Http\Controllers\Api\V1;
 use App\Application\Http\Controllers\Controller;
 use App\Application\Http\Requests\Provider\CreateProviderRequest;
 use App\Application\Http\Resources\ProviderResource;
+use App\Domain\Merchant\Models\Company;
 use App\Domain\Provider\Models\Provider;
 use App\Domain\Provider\Services\ProviderService;
 use Illuminate\Http\JsonResponse;
@@ -25,6 +26,8 @@ class ProviderController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        $this->authorize('viewAny', Provider::class);
+
         $perPage = $request->input('per_page', 15);
         $type = $request->input('type');
         $search = $request->input('search');
@@ -59,6 +62,8 @@ class ProviderController extends Controller
      */
     public function store(CreateProviderRequest $request): JsonResponse
     {
+        $this->authorize('create', Provider::class);
+
         $provider = $this->providerService->createProvider($request->validated());
 
         return response()->json([
@@ -73,8 +78,9 @@ class ProviderController extends Controller
      */
     public function show(int $id): JsonResponse
     {
-        $provider = Provider::with(['methods', 'companyProviders'])
+        $provider = Provider::with(['methods'])
             ->findOrFail($id);
+        $this->authorize('view', $provider);
 
         return response()->json([
             'success' => true,
@@ -132,6 +138,9 @@ class ProviderController extends Controller
      */
     public function stats(int $id): JsonResponse
     {
+        $provider = Provider::findOrFail($id);
+        $this->authorize('view', $provider);
+
         $stats = $this->providerService->getProviderStats($id);
 
         return response()->json([
@@ -159,6 +168,9 @@ class ProviderController extends Controller
      */
     public function availableForCompany(Request $request, int $companyId): JsonResponse
     {
+        $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
+
         $providers = $this->providerService->getAvailableProvidersForCompany($companyId);
 
         return response()->json([

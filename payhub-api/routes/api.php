@@ -38,6 +38,15 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+// Les identifiants de ressources sont numériques (évite les collisions avec /stats, /top…).
+foreach ([
+    'company', 'payment', 'refund', 'payout', 'subscription', 'invoice',
+    'customer', 'endpoint', 'delivery', 'notification', 'template', 'rule',
+    'alert', 'fee', 'log', 'app', 'entry', 'user', 'id',
+] as $numericParameter) {
+    Route::pattern($numericParameter, '[0-9]+');
+}
+
 Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(function () {
 
     // =====================================================
@@ -66,10 +75,17 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
             ->middleware('throttle:5,60');
     });
 
-    // Webhooks fournisseurs (publics)
+    // Webhooks fournisseurs (publics, signature obligatoire + anti-rejeu)
     Route::post('/webhooks/provider/{provider}', [WebhookController::class, 'handleProviderWebhook'])
         ->name('webhooks.provider')
-        ->middleware('verify.webhook:{provider}');
+        ->middleware(['throttle:120,1', 'verify.webhook']);
+
+    // Checkout hébergé public : accès par capability URL (token non devinable), throttlé.
+    Route::prefix('checkout')->middleware('throttle:30,1')->group(function () {
+        Route::get('/{token}', [CheckoutController::class, 'show'])->name('checkout.public.show');
+        Route::post('/{token}/process', [CheckoutController::class, 'process'])->name('checkout.public.process');
+        Route::post('/{token}/cancel', [CheckoutController::class, 'cancel'])->name('checkout.public.cancel');
+    });
 
     // Documentation publique
     Route::get('/docs', [DeveloperController::class, 'docs'])
@@ -82,28 +98,20 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
     // ROUTES PROTÉGÉES (Authentification requise)
     // =====================================================
 
-    Route::middleware(['auth:sanctum,api-key'])->group(function () {
+    // Gestion de session : réservée aux utilisateurs Sanctum (jamais aux clés API).
+    // Les routes /auth/2fa/* sont désactivées en M1 tant que la vérification TOTP est un stub.
+    Route::prefix('auth')->middleware('auth:sanctum')->group(function () {
+        Route::post('/logout', [SessionController::class, 'logout'])
+            ->name('auth.logout');
 
-        // =====================================================
-        // 1. AUTHENTIFICATION
-        // =====================================================
+        Route::get('/me', [SessionController::class, 'me'])
+            ->name('auth.me');
 
-        Route::prefix('auth')->group(function () {
-            Route::post('/logout', [SessionController::class, 'logout'])
-                ->name('auth.logout');
+        Route::post('/password/change', [AuthController::class, 'changePassword'])
+            ->name('auth.password.change');
+    });
 
-            Route::get('/me', [SessionController::class, 'me'])
-                ->name('auth.me');
-
-            Route::post('/2fa/enable', [SessionController::class, 'enableTwoFactor'])
-                ->name('auth.2fa.enable');
-
-            Route::post('/2fa/disable', [SessionController::class, 'disableTwoFactor'])
-                ->name('auth.2fa.disable');
-
-            Route::post('/password/change', [AuthController::class, 'changePassword'])
-                ->name('auth.password.change');
-        });
+    Route::middleware(['auth:sanctum,api-key', 'tenant'])->group(function () {
 
         // =====================================================
         // 2. RÔLES & PERMISSIONS
@@ -117,7 +125,7 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
 
             Route::post('/roles', [RolePermissionController::class, 'createRole'])
                 ->name('roles.create')
-                ->middleware('permission:create_role');
+                ->middleware(['platform', 'permission:create_role']);
 
             Route::get('/roles/{id}', [RolePermissionController::class, 'showRole'])
                 ->name('roles.show')
@@ -125,11 +133,11 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
 
             Route::put('/roles/{id}', [RolePermissionController::class, 'updateRole'])
                 ->name('roles.update')
-                ->middleware('permission:update_role');
+                ->middleware(['platform', 'permission:update_role']);
 
             Route::delete('/roles/{id}', [RolePermissionController::class, 'deleteRole'])
                 ->name('roles.delete')
-                ->middleware('permission:delete_role');
+                ->middleware(['platform', 'permission:delete_role']);
 
             // Permissions
             Route::get('/permissions', [RolePermissionController::class, 'indexPermissions'])
@@ -138,7 +146,7 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
 
             Route::post('/permissions', [RolePermissionController::class, 'createPermission'])
                 ->name('permissions.create')
-                ->middleware('permission:assign_permissions');
+                ->middleware(['platform', 'permission:assign_permissions']);
 
             Route::get('/permissions/{id}', [RolePermissionController::class, 'showPermission'])
                 ->name('permissions.show')
@@ -146,20 +154,20 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
 
             Route::delete('/permissions/{id}', [RolePermissionController::class, 'deletePermission'])
                 ->name('permissions.delete')
-                ->middleware('permission:assign_permissions');
+                ->middleware(['platform', 'permission:assign_permissions']);
 
             // Assignations
             Route::post('/assign', [RolePermissionController::class, 'assignPermission'])
                 ->name('permissions.assign')
-                ->middleware('permission:assign_permissions');
+                ->middleware(['platform', 'permission:assign_permissions']);
 
             Route::post('/revoke', [RolePermissionController::class, 'revokePermission'])
                 ->name('permissions.revoke')
-                ->middleware('permission:assign_permissions');
+                ->middleware(['platform', 'permission:assign_permissions']);
 
             Route::post('/roles/{id}/sync', [RolePermissionController::class, 'syncPermissions'])
                 ->name('permissions.sync')
-                ->middleware('permission:assign_permissions');
+                ->middleware(['platform', 'permission:assign_permissions']);
         });
 
         // =====================================================
@@ -168,8 +176,7 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
 
         Route::prefix('companies')->group(function () {
             Route::get('/', [CompanyController::class, 'index'])
-                ->name('companies.index')
-                ->middleware('permission:view_companies');
+                ->name('companies.index');
 
             Route::post('/', [CompanyController::class, 'store'])
                 ->name('companies.store')
@@ -215,6 +222,10 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
             Route::put('/{company}/settings', [CompanySettingController::class, 'update'])
                 ->name('companies.settings.update')
                 ->middleware('permission:update_company');
+
+            Route::post('/{company}/invitations', [CompanyController::class, 'invite'])
+                ->name('companies.invitations.store')
+                ->middleware('permission:create_user');
 
             Route::post('/{company}/settings/notifications', [CompanySettingController::class, 'toggleNotifications'])
                 ->name('companies.settings.notifications')
@@ -290,32 +301,38 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
                 ->name('providers.store')
                 ->middleware('permission:create_provider');
 
+            Route::get('/available/company/{company}', [ProviderController::class, 'availableForCompany'])
+                ->name('providers.available')
+                ->middleware('permission:view_providers');
+
             Route::get('/{provider}', [ProviderController::class, 'show'])
                 ->name('providers.show')
+                ->whereNumber('provider')
                 ->middleware('permission:view_providers');
 
             Route::put('/{provider}', [ProviderController::class, 'update'])
                 ->name('providers.update')
+                ->whereNumber('provider')
                 ->middleware('permission:update_provider');
 
             Route::delete('/{provider}', [ProviderController::class, 'destroy'])
                 ->name('providers.destroy')
+                ->whereNumber('provider')
                 ->middleware('permission:delete_provider');
 
             Route::post('/{provider}/activate', [ProviderController::class, 'activate'])
                 ->name('providers.activate')
+                ->whereNumber('provider')
                 ->middleware('permission:update_provider');
 
             Route::post('/{provider}/deactivate', [ProviderController::class, 'deactivate'])
                 ->name('providers.deactivate')
+                ->whereNumber('provider')
                 ->middleware('permission:update_provider');
 
             Route::get('/{provider}/stats', [ProviderController::class, 'stats'])
                 ->name('providers.stats')
-                ->middleware('permission:view_providers');
-
-            Route::get('/available/company/{company}', [ProviderController::class, 'availableForCompany'])
-                ->name('providers.available')
+                ->whereNumber('provider')
                 ->middleware('permission:view_providers');
         });
 
@@ -331,14 +348,17 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
 
             Route::get('/{provider}', [CompanyProviderController::class, 'show'])
                 ->name('company-providers.show')
+                ->whereNumber('provider')
                 ->middleware('permission:view_providers');
 
             Route::put('/{provider}', [CompanyProviderController::class, 'update'])
                 ->name('company-providers.update')
+                ->whereNumber('provider')
                 ->middleware('permission:configure_provider');
 
             Route::delete('/{provider}', [CompanyProviderController::class, 'destroy'])
                 ->name('company-providers.destroy')
+                ->whereNumber('provider')
                 ->middleware('permission:configure_provider');
 
             Route::post('/default', [CompanyProviderController::class, 'setDefault'])
@@ -347,6 +367,7 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
 
             Route::post('/{provider}/health', [CompanyProviderController::class, 'checkHealth'])
                 ->name('company-providers.health')
+                ->whereNumber('provider')
                 ->middleware('permission:view_providers');
         });
 
@@ -363,6 +384,10 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
                 ->name('payments.store')
                 ->middleware('permission:create_payment');
 
+            Route::get('/stats', [PaymentController::class, 'stats'])
+                ->name('payments.stats')
+                ->middleware('permission:view_payments');
+
             Route::get('/{payment}', [PaymentController::class, 'show'])
                 ->name('payments.show')
                 ->middleware('permission:view_payments');
@@ -378,10 +403,6 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
             Route::post('/{payment}/process', [PaymentController::class, 'process'])
                 ->name('payments.process')
                 ->middleware('permission:create_payment');
-
-            Route::get('/stats', [PaymentController::class, 'stats'])
-                ->name('payments.stats')
-                ->middleware('permission:view_payments');
         });
 
         // =====================================================
@@ -397,6 +418,10 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
                 ->name('payment-intents.store')
                 ->middleware('permission:create_payment');
 
+            Route::get('/stats/company/{company}', [PaymentIntentController::class, 'stats'])
+                ->name('payment-intents.stats')
+                ->middleware('permission:view_payments');
+
             Route::get('/{uuid}', [PaymentIntentController::class, 'show'])
                 ->name('payment-intents.show')
                 ->middleware('permission:view_payments');
@@ -408,10 +433,6 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
             Route::post('/{uuid}/cancel', [PaymentIntentController::class, 'cancel'])
                 ->name('payment-intents.cancel')
                 ->middleware('permission:cancel_payment');
-
-            Route::get('/stats/company/{company}', [PaymentIntentController::class, 'stats'])
-                ->name('payment-intents.stats')
-                ->middleware('permission:view_payments');
         });
 
         // =====================================================
@@ -528,6 +549,10 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
                 ->name('wallet.store')
                 ->middleware('permission:create_payment');
 
+            Route::get('/company/{company}/stats', [WalletController::class, 'stats'])
+                ->name('wallet.stats')
+                ->middleware('permission:view_payments');
+
             Route::get('/company/{company}/{currency}', [WalletController::class, 'show'])
                 ->name('wallet.show')
                 ->middleware('permission:view_payments');
@@ -543,10 +568,6 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
             Route::post('/company/{company}/{currency}/unfreeze', [WalletController::class, 'unfreeze'])
                 ->name('wallet.unfreeze')
                 ->middleware('permission:create_payment');
-
-            Route::get('/company/{company}/stats', [WalletController::class, 'stats'])
-                ->name('wallet.stats')
-                ->middleware('permission:view_payments');
         });
 
         Route::prefix('ledger')->group(function () {
@@ -588,6 +609,14 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
                 ->name('customers.store')
                 ->middleware('permission:create_payment');
 
+            Route::get('/company/{company}/stats', [CustomerController::class, 'stats'])
+                ->name('customers.stats')
+                ->middleware('permission:view_payments');
+
+            Route::get('/company/{company}/top', [CustomerController::class, 'top'])
+                ->name('customers.top')
+                ->middleware('permission:view_payments');
+
             Route::get('/company/{company}/{customer}', [CustomerController::class, 'show'])
                 ->name('customers.show')
                 ->middleware('permission:view_payments');
@@ -607,14 +636,6 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
             Route::post('/company/{company}/{customer}/block', [CustomerController::class, 'block'])
                 ->name('customers.block')
                 ->middleware('permission:create_payment');
-
-            Route::get('/company/{company}/stats', [CustomerController::class, 'stats'])
-                ->name('customers.stats')
-                ->middleware('permission:view_payments');
-
-            Route::get('/company/{company}/top', [CustomerController::class, 'top'])
-                ->name('customers.top')
-                ->middleware('permission:view_payments');
         });
 
         // =====================================================
@@ -630,6 +651,10 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
                 ->name('subscriptions.store')
                 ->middleware('permission:create_payment');
 
+            Route::get('/company/{company}/stats', [SubscriptionController::class, 'stats'])
+                ->name('subscriptions.stats')
+                ->middleware('permission:view_payments');
+
             Route::get('/company/{company}/{subscription}', [SubscriptionController::class, 'show'])
                 ->name('subscriptions.show')
                 ->middleware('permission:view_payments');
@@ -637,10 +662,6 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
             Route::post('/company/{company}/{subscription}/cancel', [SubscriptionController::class, 'cancel'])
                 ->name('subscriptions.cancel')
                 ->middleware('permission:cancel_payment');
-
-            Route::get('/company/{company}/stats', [SubscriptionController::class, 'stats'])
-                ->name('subscriptions.stats')
-                ->middleware('permission:view_payments');
 
             // Factures
             Route::get('/company/{company}/{subscription}/invoices', [SubscriptionController::class, 'invoices'])
@@ -855,10 +876,6 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
                 ->name('audit.index')
                 ->middleware('permission:view_audit_logs');
 
-            Route::get('/company/{company}/{log}', [AuditController::class, 'show'])
-                ->name('audit.show')
-                ->middleware('permission:view_audit_logs');
-
             Route::get('/company/{company}/critical', [AuditController::class, 'critical'])
                 ->name('audit.critical')
                 ->middleware('permission:view_audit_logs');
@@ -871,6 +888,10 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
                 ->name('audit.period')
                 ->middleware('permission:view_audit_logs');
 
+            Route::get('/company/{company}/{log}', [AuditController::class, 'show'])
+                ->name('audit.show')
+                ->middleware('permission:view_audit_logs');
+
             Route::post('/company/{company}/export', [AuditController::class, 'export'])
                 ->name('audit.export')
                 ->middleware('permission:export_audit_logs');
@@ -880,7 +901,7 @@ Route::prefix('v1')->middleware(['verify.api.key', 'throttle:api'])->group(funct
         // 21. TABLEAU DE BORD ADMINISTRATEUR
         // =====================================================
 
-        Route::prefix('admin')->group(function () {
+        Route::prefix('admin')->middleware('platform')->group(function () {
             Route::get('/dashboard', [AdminDashboardController::class, 'index'])
                 ->name('admin.dashboard')
                 ->middleware('permission:view_dashboard');

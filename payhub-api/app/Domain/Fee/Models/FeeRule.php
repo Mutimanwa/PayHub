@@ -9,11 +9,14 @@ namespace App\Domain\Fee\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Provider\Models\Provider;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class FeeRule extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -131,5 +134,10 @@ class FeeRule extends Model
     public function scopeByType($query, string $type)
     {
         return $query->where('fee_type', $type);
+    }
+
+    public function tenancyIncludesGlobalRecords(): bool
+    {
+        return true;
     }
 }

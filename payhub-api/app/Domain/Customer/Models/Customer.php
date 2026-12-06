@@ -10,6 +10,7 @@ namespace App\Domain\Customer\Models;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\CustomerStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Customer extends Model
 {
-    use HasFactory, SoftDeletes;
+    use BelongsToCompany, HasFactory, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse

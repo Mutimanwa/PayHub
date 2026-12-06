@@ -10,12 +10,15 @@ namespace App\Domain\Fraud\Models;
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\FraudRuleAction;
 use App\Shared\Enums\FraudRuleConditionType;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FraudRule extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */

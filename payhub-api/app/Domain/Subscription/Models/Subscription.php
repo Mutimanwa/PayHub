@@ -11,6 +11,7 @@ use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\SubscriptionInterval;
 use App\Shared\Enums\SubscriptionStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Subscription extends Model
 {
-    use SoftDeletes;
+    use BelongsToCompany, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse

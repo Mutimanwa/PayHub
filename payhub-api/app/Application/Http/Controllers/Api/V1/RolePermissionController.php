@@ -12,6 +12,7 @@ use App\Application\Http\Requests\RolePermission\CreatePermissionRequest;
 use App\Application\Http\Requests\RolePermission\CreateRoleRequest;
 use App\Application\Http\Resources\PermissionResource;
 use App\Application\Http\Resources\RoleResource;
+use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Repositories\PermissionRepository;
 use App\Domain\Identity\Repositories\RoleRepository;
 use App\Domain\Identity\Services\RolePermissionService;
@@ -34,6 +35,10 @@ class RolePermissionController extends Controller
     public function indexRoles(): JsonResponse
     {
         $roles = $this->roleRepository->allWithPermissions();
+        $actor = request()->user();
+        if (! ($actor instanceof User && $actor->isPlatformAdmin())) {
+            $roles = $roles->reject(fn ($role) => $role->name === 'super_admin')->values();
+        }
 
         return response()->json([
             'success' => true,
@@ -61,6 +66,10 @@ class RolePermissionController extends Controller
     public function showRole(int $roleId): JsonResponse
     {
         $role = $this->roleRepository->findById($roleId);
+        $actor = request()->user();
+        if ($role && $role->name === 'super_admin' && ! ($actor instanceof User && $actor->isPlatformAdmin())) {
+            $role = null;
+        }
 
         if (! $role) {
             return response()->json([

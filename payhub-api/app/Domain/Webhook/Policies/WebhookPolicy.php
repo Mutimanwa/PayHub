@@ -11,6 +11,11 @@ class WebhookPolicy
 {
     use HandlesAuthorization;
 
+    public function before(User $user, string $ability): ?bool
+    {
+        return $user->isPlatformAdmin() ? true : null;
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->hasPermission(PermissionEnum::VIEW_WEBHOOKS->value);
@@ -18,11 +23,8 @@ class WebhookPolicy
 
     public function view(User $user, MerchantWebhookEndpoint $webhook): bool
     {
-        if ($user->role?->name === 'super_admin') {
-            return true;
-        }
 
-        if ($user->company_id === $webhook->company_id) {
+        if ($user->belongsToCompany($webhook->company_id)) {
             return $user->hasPermission(PermissionEnum::VIEW_WEBHOOKS->value);
         }
 
@@ -36,7 +38,7 @@ class WebhookPolicy
 
     public function update(User $user, MerchantWebhookEndpoint $webhook): bool
     {
-        if ($user->company_id !== $webhook->company_id) {
+        if (! $user->belongsToCompany($webhook->company_id)) {
             return false;
         }
 
@@ -45,7 +47,7 @@ class WebhookPolicy
 
     public function delete(User $user, MerchantWebhookEndpoint $webhook): bool
     {
-        if ($user->company_id !== $webhook->company_id) {
+        if (! $user->belongsToCompany($webhook->company_id)) {
             return false;
         }
 
@@ -54,7 +56,7 @@ class WebhookPolicy
 
     public function retry(User $user, MerchantWebhookEndpoint $webhook): bool
     {
-        if ($user->company_id !== $webhook->company_id) {
+        if (! $user->belongsToCompany($webhook->company_id)) {
             return false;
         }
 

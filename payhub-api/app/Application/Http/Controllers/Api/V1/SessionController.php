@@ -12,10 +12,12 @@ use App\Application\Http\Requests\Auth\RefreshTokenRequest;
 use App\Application\Http\Resources\AuthResource;
 use App\Application\Http\Resources\UserResource;
 use App\Domain\Audit\Services\AuditService;
+use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Services\AuthService;
 use App\Domain\Identity\Services\TokenService;
-use App\Shared\Enums\AuditAction;
-use App\Shared\Enums\AuditResourceType;
+use App\Domain\Merchant\Models\Company;
+use App\Domain\Merchant\Models\CompanyUser;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -37,10 +39,11 @@ class SessionController extends Controller
             // Authentifier l'utilisateur
             $user = $this->authService->authenticate($request->only(['email', 'password']));
 
-            // Vérifier le 2FA si activé
+            // Fail-closed : ne jamais émettre de jeton si le 2FA est requis sans vérificateur TOTP réel.
             if ($user->two_factor_enabled) {
-                // TODO: Gérer la vérification 2FA
-                // Pour l'instant, on considère que c'est validé
+                throw ValidationException::withMessages([
+                    'two_factor' => ['La vérification 2FA est temporairement indisponible. Contactez le support.'],
+                ]);
             }
 
             // Créer les tokens
@@ -112,71 +115,57 @@ class SessionController extends Controller
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
-        $user?->loadMissing(['role', 'company']);
+
+        if ($user instanceof User) {
+            $user->loadMissing(['role', 'company']);
+
+            $tenant = app(TenantContext::class);
+            $tenant->clear();
+            $tenant->setPrincipal($user);
+
+            try {
+                $headerCompanyId = $request->header('X-Company-Id');
+                $companyId = $headerCompanyId !== null && ctype_digit((string) $headerCompanyId)
+                    ? (int) $headerCompanyId
+                    : $user->company_id;
+
+                $membership = $user->isPlatformAdmin() ? null : $user->membershipInCompany($companyId);
+                if ($membership?->company) {
+                    $tenant->setTenant($membership->company, $user, $membership);
+                } elseif ($user->isPlatformAdmin() && $companyId !== null) {
+                    $company = Company::withoutTenancy()->find($companyId);
+                    if ($company) {
+                        $tenant->setTenant($company, $user);
+                    }
+                }
+
+                $companies = $user->isPlatformAdmin()
+                    ? collect()
+                    : CompanyUser::withoutTenancy()
+                        ->with(['company', 'role'])
+                        ->where('user_id', $user->id)
+                        ->get()
+                        ->map(fn ($m) => [
+                            'id' => $m->company_id,
+                            'name' => $m->company?->name,
+                            'status' => $m->company?->status?->value,
+                            'role' => $m->role?->name,
+                        ])->values();
+
+                return response()->json([
+                    'success' => true,
+                    'data' => (new UserResource($user))->additional([])->resolve($request) + [
+                        'companies' => $companies,
+                    ],
+                ]);
+            } finally {
+                $tenant->clear();
+            }
+        }
 
         return response()->json([
-            'success' => true,
-            'data' => new UserResource($user),
-        ]);
-    }
-
-    /**
-     * Active le 2FA pour l'utilisateur connecté
-     */
-    public function enableTwoFactor(Request $request): JsonResponse
-    {
-        $user = $request->user();
-
-        // TODO: Générer le secret 2FA
-        // $secret = $this->twoFactorService->generateSecret();
-        // $user->two_factor_secret = $secret;
-        // $user->save();
-
-        // Journaliser l'audit
-        $this->auditService->logWithRequest(
-            AuditAction::TWO_FACTOR_ENABLED->value,
-            AuditResourceType::USER->value,
-            $user->id,
-            $user->company_id,
-            $user->id,
-            null,
-            $request
-        );
-
-        return response()->json([
-            'success' => true,
-            'message' => '2FA activé avec succès.',
-            'data' => [
-                // 'secret' => $secret,
-                // 'qr_code' => $this->twoFactorService->generateQrCode($user->email, $secret),
-            ],
-        ]);
-    }
-
-    /**
-     * Désactive le 2FA pour l'utilisateur connecté
-     */
-    public function disableTwoFactor(Request $request): JsonResponse
-    {
-        $user = $request->user();
-        $user->two_factor_enabled = false;
-        $user->two_factor_secret = null;
-        $user->save();
-
-        // Journaliser l'audit
-        $this->auditService->logWithRequest(
-            AuditAction::TWO_FACTOR_DISABLED->value,
-            AuditResourceType::USER->value,
-            $user->id,
-            $user->company_id,
-            $user->id,
-            null,
-            $request
-        );
-
-        return response()->json([
-            'success' => true,
-            'message' => '2FA désactivé avec succès.',
-        ]);
+            'success' => false,
+            'message' => 'Non authentifié',
+        ], 401);
     }
 }

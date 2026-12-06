@@ -9,13 +9,14 @@ namespace App\Domain\Developer\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\DeveloperAppStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class DeveloperApp extends Model
 {
-    use SoftDeletes;
+    use BelongsToCompany, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse

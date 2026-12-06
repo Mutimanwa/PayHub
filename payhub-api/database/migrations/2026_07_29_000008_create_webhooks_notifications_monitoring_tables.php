@@ -53,14 +53,21 @@ return new class extends Migration
 
         Schema::create('provider_webhooks', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('company_id')->nullable()->constrained()->cascadeOnDelete();
             $table->foreignId('provider_id')->nullable()->constrained()->cascadeOnDelete();
             $table->foreignId('payment_id')->nullable()->constrained()->nullOnDelete();
+            $table->string('external_event_id', 191)->nullable();
             $table->string('event', 100)->nullable();
             $table->json('payload');
             $table->string('status', 50)->default('received');
+            $table->timestamp('signature_verified_at')->nullable();
             $table->timestamp('received_at')->useCurrent();
+            $table->timestamp('processed_at')->nullable();
             $table->timestamps();
             $table->index('provider_id');
+            $table->index(['company_id', 'created_at']);
+            // Anti-rejeu / idempotence : un événement fournisseur n'est traité qu'une seule fois.
+            $table->unique(['provider_id', 'external_event_id'], 'uk_provider_webhook_event');
         });
 
         Schema::create('notifications', function (Blueprint $table) {

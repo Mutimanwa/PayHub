@@ -9,6 +9,7 @@ namespace App\Domain\Wallet\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\WalletStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Database\Factories\WalletFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Wallet extends Model
 {
-    use HasFactory;
+    use BelongsToCompany, HasFactory;
 
     /**
      * Les attributs qui peuvent être assignés en masse

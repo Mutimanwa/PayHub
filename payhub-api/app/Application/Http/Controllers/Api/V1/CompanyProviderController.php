@@ -26,6 +26,7 @@ class CompanyProviderController extends Controller
     public function index(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $providers = $this->companyProviderService->getCompanyProviders($company);
 
         return response()->json([
@@ -40,6 +41,7 @@ class CompanyProviderController extends Controller
     public function store(ConfigureCompanyProviderRequest $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $companyProvider = $this->companyProviderService->configureProvider(
             $company,
@@ -60,6 +62,7 @@ class CompanyProviderController extends Controller
     public function show(int $companyId, int $providerId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $companyProvider = $this->companyProviderService->getCompanyProvider($company, $providerId);
 
         if (! $companyProvider) {
@@ -81,6 +84,7 @@ class CompanyProviderController extends Controller
     public function update(ConfigureCompanyProviderRequest $request, int $companyId, int $providerId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $companyProvider = $this->companyProviderService->configureProvider(
             $company,
@@ -101,6 +105,7 @@ class CompanyProviderController extends Controller
     public function destroy(int $companyId, int $providerId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $this->companyProviderService->unconfigureProvider($company, $providerId);
 
         return response()->json([
@@ -115,6 +120,7 @@ class CompanyProviderController extends Controller
     public function setDefault(Request $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $providerId = $request->input('provider_id');
 
         $this->companyProviderService->setDefaultProvider($company, $providerId);
@@ -131,6 +137,7 @@ class CompanyProviderController extends Controller
     public function checkHealth(int $companyId, int $providerId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $companyProvider = $this->companyProviderService->getCompanyProvider($company, $providerId);
 
         if (! $companyProvider) {

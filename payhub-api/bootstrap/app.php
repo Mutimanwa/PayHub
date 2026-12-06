@@ -2,17 +2,23 @@
 
 use App\Application\Http\Middleware\CheckPermission;
 use App\Application\Http\Middleware\EnsureApiTokenIsValid;
+use App\Application\Http\Middleware\EnsurePlatformUser;
 use App\Application\Http\Middleware\LogApiRequestMiddleware;
 use App\Application\Http\Middleware\RateLimitMiddleware;
+use App\Application\Http\Middleware\ResolveTenant;
 use App\Application\Http\Middleware\VerifyApiKeyMiddleware;
 use App\Application\Http\Middleware\VerifyWebhookSignatureMiddleware;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -31,6 +37,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'permission' => CheckPermission::class,
+            'platform' => EnsurePlatformUser::class,
+            'tenant' => ResolveTenant::class,
             'verify.api.key' => VerifyApiKeyMiddleware::class,
             'verify.webhook' => VerifyWebhookSignatureMiddleware::class,
             'log.request' => LogApiRequestMiddleware::class,
@@ -38,12 +46,18 @@ return Application::configure(basePath: dirname(__DIR__))
             'api.token' => EnsureApiTokenIsValid::class,
         ]);
 
-        // Priorité : validation des clés API avant l'authentification et les permissions.
+        // Priorité : clés API → quota → authentification → résolution du tenant →
+        // route model binding (scopé par tenant) → permissions / policies.
         $middleware->priority([
-            VerifyApiKeyMiddleware::class,
-            Authenticate::class,
-            CheckPermission::class,
             LogApiRequestMiddleware::class,
+            VerifyApiKeyMiddleware::class,
+            ThrottleRequests::class,
+            Authenticate::class,
+            ResolveTenant::class,
+            EnsurePlatformUser::class,
+            SubstituteBindings::class,
+            Authorize::class,
+            CheckPermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -81,6 +95,18 @@ return Application::configure(basePath: dirname(__DIR__))
                         : 'Ressource introuvable.',
                     'request_id' => $request->attributes->get('request_id'),
                 ], 404);
+            }
+        });
+
+        $exceptions->render(function (AuthorizationException $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage() && $e->getMessage() !== 'This action is unauthorized.'
+                        ? $e->getMessage()
+                        : 'Vous n\'êtes pas autorisé à effectuer cette action.',
+                    'request_id' => $request->attributes->get('request_id'),
+                ], 403);
             }
         });
 

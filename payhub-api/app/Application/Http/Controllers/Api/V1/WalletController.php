@@ -29,6 +29,7 @@ class WalletController extends Controller
     public function index(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $balances = $this->walletService->getAllBalances($company);
 
         return response()->json([
@@ -43,6 +44,7 @@ class WalletController extends Controller
     public function store(CreateWalletRequest $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $wallet = $this->walletService->createWallet($company, $request->input('currency'));
 
         return response()->json([
@@ -58,6 +60,7 @@ class WalletController extends Controller
     public function show(int $companyId, string $currency): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $balance = $this->walletService->getBalance($company, $currency);
 
         return response()->json([
@@ -72,6 +75,7 @@ class WalletController extends Controller
     public function transactions(int $companyId, string $currency, Request $request): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $wallet = $this->walletService->getOrCreateWallet($company, $currency);
 
         $perPage = $request->input('per_page', 15);
@@ -95,6 +99,7 @@ class WalletController extends Controller
     public function freeze(int $companyId, string $currency): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $this->walletService->freezeWallet($company, $currency);
 
         return response()->json([
@@ -109,6 +114,7 @@ class WalletController extends Controller
     public function unfreeze(int $companyId, string $currency): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $this->walletService->unfreezeWallet($company, $currency);
 
         return response()->json([
@@ -123,6 +129,7 @@ class WalletController extends Controller
     public function stats(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $stats = $this->walletService->getStats($company);
 
         return response()->json([

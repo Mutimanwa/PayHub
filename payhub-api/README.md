@@ -1,6 +1,6 @@
 # PayHub API (`payhub-api/`)
 
-Application **Laravel 12 / PHP 8.2+** exposant l'API REST `/api/v1` de PayHub (189 routes).
+Application **Laravel 12 / PHP 8.2+** exposant l'API REST `/api/v1` de PayHub (188 routes).
 
 - Vue d'ensemble, installation (SQLite / MySQL 8 / Docker) et sécurité : [`../readme.md`](../readme.md)
 - Plan de correction et mise en marche (décisions D1–D5, jalons M0–M5) : [`../docs/Plan-de-correction-et-mise-en-marche.md`](../docs/Plan-de-correction-et-mise-en-marche.md)

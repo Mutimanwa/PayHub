@@ -11,6 +11,7 @@ use App\Domain\Merchant\Models\Company;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Shared\Enums\PayoutMethod;
 use App\Shared\Enums\PayoutStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use App\Shared\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Payout extends Model
 {
-    use HasUuid;
+    use BelongsToCompany, HasUuid;
 
     /**
      * Les attributs qui peuvent être assignés en masse

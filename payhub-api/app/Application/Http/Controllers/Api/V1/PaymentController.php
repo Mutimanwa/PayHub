@@ -12,21 +12,25 @@ use App\Application\Http\Requests\Payment\CreatePaymentRequest;
 use App\Application\Http\Resources\PaymentResource;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Services\PaymentEngineService;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class PaymentController extends Controller
 {
     public function __construct(
-        private readonly PaymentEngineService $paymentEngineService
+        private readonly PaymentEngineService $paymentEngineService,
+        private readonly TenantContext $tenantContext
     ) {}
 
     /**
-     * Liste les paiements
+     * Liste les paiements du tenant courant.
      */
     public function index(Request $request): JsonResponse
     {
-        $companyId = $request->input('company_id');
+        $this->authorize('viewAny', Payment::class);
+
+        $companyId = $this->tenantContext->companyId() ?? $request->integer('company_id');
         $perPage = $request->input('per_page', 15);
         $filters = $request->only([
             'status',
@@ -41,7 +45,7 @@ class PaymentController extends Controller
             'provider_id',
         ]);
 
-        $payments = $this->paymentEngineService->searchPayments($companyId, $filters, $perPage);
+        $payments = $this->paymentEngineService->searchPayments($companyId ?: null, $filters, $perPage);
 
         return response()->json([
             'success' => true,
@@ -56,10 +60,12 @@ class PaymentController extends Controller
     }
 
     /**
-     * Crée un nouveau paiement
+     * Crée un nouveau paiement dans le tenant courant.
      */
     public function store(CreatePaymentRequest $request): JsonResponse
     {
+        $this->authorize('create', Payment::class);
+
         $payment = $this->paymentEngineService->createPayment($request->validated());
 
         return response()->json([
@@ -72,24 +78,28 @@ class PaymentController extends Controller
     /**
      * Affiche les détails d'un paiement
      */
-    public function show(int $id): JsonResponse
+    public function show(int $payment): JsonResponse
     {
-        $payment = Payment::with(['provider', 'paymentMethod', 'items', 'statusHistories'])
-            ->findOrFail($id);
+        $model = Payment::with(['provider', 'paymentMethod', 'items', 'statusHistories'])
+            ->findOrFail($payment);
+
+        $this->authorize('view', $model);
 
         return response()->json([
             'success' => true,
-            'data' => new PaymentResource($payment),
+            'data' => new PaymentResource($model),
         ]);
     }
 
     /**
      * Affiche le statut d'un paiement
      */
-    public function status(int $id): JsonResponse
+    public function status(int $payment): JsonResponse
     {
-        $payment = Payment::findOrFail($id);
-        $status = $this->paymentEngineService->getPaymentStatus($payment);
+        $model = Payment::findOrFail($payment);
+        $this->authorize('view', $model);
+
+        $status = $this->paymentEngineService->getPaymentStatus($model);
 
         return response()->json([
             'success' => true,
@@ -100,39 +110,46 @@ class PaymentController extends Controller
     /**
      * Annule un paiement
      */
-    public function cancel(CancelPaymentRequest $request, int $id): JsonResponse
+    public function cancel(CancelPaymentRequest $request, int $payment): JsonResponse
     {
-        $payment = Payment::findOrFail($id);
-        $payment = $this->paymentEngineService->cancelPayment($payment, $request->input('reason'));
+        $model = Payment::findOrFail($payment);
+        $this->authorize('cancel', $model);
+
+        $model = $this->paymentEngineService->cancelPayment($model, $request->input('reason'));
 
         return response()->json([
             'success' => true,
             'message' => 'Paiement annulé avec succès.',
-            'data' => new PaymentResource($payment),
+            'data' => new PaymentResource($model),
         ]);
     }
 
     /**
      * Traite un paiement (appel au fournisseur)
      */
-    public function process(int $id): JsonResponse
+    public function process(int $payment): JsonResponse
     {
-        $payment = Payment::findOrFail($id);
-        $payment = $this->paymentEngineService->processPayment($payment);
+        $model = Payment::findOrFail($payment);
+        $this->authorize('create', Payment::class);
+        $this->authorize('view', $model);
+
+        $model = $this->paymentEngineService->processPayment($model);
 
         return response()->json([
             'success' => true,
             'message' => 'Paiement en cours de traitement.',
-            'data' => new PaymentResource($payment),
+            'data' => new PaymentResource($model),
         ]);
     }
 
     /**
-     * Récupère les statistiques de paiement
+     * Récupère les statistiques de paiement du tenant courant.
      */
     public function stats(Request $request): JsonResponse
     {
-        $companyId = $request->input('company_id');
+        $this->authorize('viewAny', Payment::class);
+
+        $companyId = $this->tenantContext->companyId() ?? $request->integer('company_id');
         $stats = $this->paymentEngineService->getStatsForCompany((int) $companyId);
 
         return response()->json([

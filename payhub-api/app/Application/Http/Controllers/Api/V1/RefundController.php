@@ -10,6 +10,7 @@ use App\Application\Http\Controllers\Controller;
 use App\Application\Http\Requests\Refund\CancelRefundRequest;
 use App\Application\Http\Requests\Refund\CreateRefundRequest;
 use App\Application\Http\Resources\RefundResource;
+use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Refund\Models\Refund;
 use App\Domain\Refund\Services\RefundService;
@@ -28,6 +29,7 @@ class RefundController extends Controller
     public function index(int $paymentId): JsonResponse
     {
         $payment = Payment::findOrFail($paymentId);
+        $this->authorize('view', $payment);
         $refunds = $this->refundService->getRefundsForPayment($paymentId);
 
         return response()->json([
@@ -42,6 +44,7 @@ class RefundController extends Controller
     public function store(CreateRefundRequest $request, int $paymentId): JsonResponse
     {
         $payment = Payment::findOrFail($paymentId);
+        $this->authorize('refund', $payment);
         $refund = $this->refundService->createRefund($payment, $request->validated());
 
         return response()->json([
@@ -60,6 +63,7 @@ class RefundController extends Controller
         $refund = Refund::where('payment_id', $paymentId)
             ->with('payment')
             ->findOrFail($refundId);
+        $this->authorize('view', $refund);
 
         return response()->json([
             'success' => true,
@@ -75,6 +79,7 @@ class RefundController extends Controller
         $payment = Payment::findOrFail($paymentId);
         $refund = Refund::where('payment_id', $paymentId)
             ->findOrFail($refundId);
+        $this->authorize('process', $refund);
 
         $refund = $this->refundService->processRefund($refund);
 
@@ -93,6 +98,7 @@ class RefundController extends Controller
         $payment = Payment::findOrFail($paymentId);
         $refund = Refund::where('payment_id', $paymentId)
             ->findOrFail($refundId);
+        $this->authorize('cancel', $refund);
 
         $refund = $this->refundService->cancelRefund($refund);
 
@@ -108,6 +114,9 @@ class RefundController extends Controller
      */
     public function companyRefunds(int $companyId, Request $request): JsonResponse
     {
+        $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
+
         $perPage = $request->input('per_page', 15);
         $refunds = $this->refundService->getRefundsForCompany($companyId, $perPage);
 
@@ -128,6 +137,9 @@ class RefundController extends Controller
      */
     public function stats(int $companyId): JsonResponse
     {
+        $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
+
         $stats = $this->refundService->getStatsForCompany($companyId);
 
         return response()->json([
@@ -141,6 +153,9 @@ class RefundController extends Controller
      */
     public function monthlyStats(int $companyId, Request $request): JsonResponse
     {
+        $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
+
         $months = $request->input('months', 12);
         $stats = $this->refundService->getMonthlyStats($companyId, $months);
 

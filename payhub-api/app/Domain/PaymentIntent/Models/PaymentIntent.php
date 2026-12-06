@@ -11,6 +11,7 @@ use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Provider\Models\Provider;
 use App\Shared\Enums\PaymentIntentStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use App\Shared\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PaymentIntent extends Model
 {
-    use HasUuid, SoftDeletes;
+    use BelongsToCompany, HasUuid, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse

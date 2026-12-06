@@ -9,11 +9,14 @@ namespace App\Domain\Notification\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\NotificationChannel;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class NotificationTemplate extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -102,5 +105,10 @@ class NotificationTemplate extends Model
     public function scopeByChannel($query, string $channel)
     {
         return $query->where('channel', $channel);
+    }
+
+    public function tenancyIncludesGlobalRecords(): bool
+    {
+        return true;
     }
 }

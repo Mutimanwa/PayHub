@@ -9,11 +9,14 @@ namespace App\Domain\Subscription\Models;
 
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\InvoiceStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SubscriptionInvoice extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -162,5 +165,10 @@ class SubscriptionInvoice extends Model
     public function scopeForSubscription($query, int $subscriptionId)
     {
         return $query->where('subscription_id', $subscriptionId);
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'subscription';
     }
 }

@@ -8,11 +8,14 @@
 namespace App\Domain\Provider\Models;
 
 use App\Domain\Payment\Models\Payment;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProviderLog extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -99,5 +102,10 @@ class ProviderLog extends Model
     public function scopeForProvider($query, int $providerId)
     {
         return $query->where('provider_id', $providerId);
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'payment';
     }
 }

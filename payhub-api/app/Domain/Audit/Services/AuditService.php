@@ -12,6 +12,7 @@ use App\Domain\Audit\Repositories\AuditRepository;
 use App\Domain\Identity\Models\User;
 use App\Shared\Enums\AuditAction;
 use App\Shared\Enums\AuditResourceType;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 
 class AuditService
@@ -87,7 +88,7 @@ class AuditService
             $action,
             $resourceType,
             $resourceId,
-            $user->company_id,
+            app(TenantContext::class)->companyId() ?? $user->company_id,
             $user->id,
             $payload
         );
@@ -102,7 +103,7 @@ class AuditService
             AuditAction::LOGIN->value,
             AuditResourceType::USER->value,
             $user->id,
-            $user->company_id,
+            app(TenantContext::class)->companyId() ?? $user->company_id,
             $user->id,
             ['email' => $user->email],
             $request
@@ -134,7 +135,7 @@ class AuditService
             AuditAction::LOGOUT->value,
             AuditResourceType::USER->value,
             $user->id,
-            $user->company_id,
+            app(TenantContext::class)->companyId() ?? $user->company_id,
             $user->id,
             ['email' => $user->email],
             $request

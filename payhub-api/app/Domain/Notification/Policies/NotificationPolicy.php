@@ -11,6 +11,11 @@ class NotificationPolicy
 {
     use HandlesAuthorization;
 
+    public function before(User $user, string $ability): ?bool
+    {
+        return $user->isPlatformAdmin() ? true : null;
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->hasPermission(PermissionEnum::VIEW_NOTIFICATIONS->value);
@@ -18,11 +23,8 @@ class NotificationPolicy
 
     public function view(User $user, Notification $notification): bool
     {
-        if ($user->role?->name === 'super_admin') {
-            return true;
-        }
 
-        return $user->company_id === $notification->company_id
+        return $user->belongsToCompany($notification->company_id)
             && ($user->id === $notification->user_id || $user->hasPermission(PermissionEnum::VIEW_NOTIFICATIONS->value));
     }
 

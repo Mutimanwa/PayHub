@@ -12,7 +12,10 @@ use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Repositories\PaymentRepository;
 use App\Domain\Provider\Services\CompanyProviderService;
 use App\Domain\Wallet\Services\WalletService;
+use App\Shared\Enums\PaymentEnvironment;
 use App\Shared\Enums\PaymentStatus;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -44,7 +47,7 @@ class PaymentEngineService
 
             // Vérifier l'idempotence
             if (isset($data['idempotency_key'])) {
-                $existing = $this->paymentRepository->findByIdempotencyKey($data['idempotency_key']);
+                $existing = $this->paymentRepository->findByIdempotencyKey((int) $company->id, (string) $data['idempotency_key']);
                 if ($existing) {
                     throw ValidationException::withMessages([
                         'idempotency_key' => ['Un paiement avec cette clé d\'idempotence existe déjà.'],
@@ -52,9 +55,17 @@ class PaymentEngineService
                 }
             }
 
-            // Déterminer le fournisseur
+            $environment = $data['environment'] ?? PaymentEnvironment::SANDBOX->value;
+            $apiKey = app(TenantContext::class)->apiKey();
+
+            if ($apiKey && $environment !== $apiKey->environment) {
+                throw ValidationException::withMessages([
+                    'environment' => ['L\'environnement du paiement doit correspondre à celui de la clé API.'],
+                ]);
+            }
+
+            // Déterminer le fournisseur dans le MÊME mode (sandbox / production) que la clé / demande.
             $providerId = $data['provider_id'] ?? null;
-            $companyProvider = null;
 
             if ($providerId) {
                 $companyProvider = $this->companyProviderService->getCompanyProvider($company, $providerId);
@@ -63,12 +74,16 @@ class PaymentEngineService
                         'provider_id' => ['Ce fournisseur n\'est pas disponible pour cette entreprise.'],
                     ]);
                 }
+                if ($companyProvider->mode !== $environment) {
+                    throw ValidationException::withMessages([
+                        'provider_id' => ["Ce fournisseur est configuré en mode « {$companyProvider->mode} » et ne peut pas traiter un paiement « {$environment} »."],
+                    ]);
+                }
             } else {
-                // Utiliser le fournisseur par défaut
-                $companyProvider = $this->companyProviderService->getPreferredProvider($company);
+                $companyProvider = $this->companyProviderService->getPreferredProvider($company, $environment);
                 if (! $companyProvider) {
                     throw ValidationException::withMessages([
-                        'provider' => ['Aucun fournisseur disponible pour cette entreprise.'],
+                        'provider' => ["Aucun fournisseur actif configuré en mode « {$environment} » pour cette entreprise."],
                     ]);
                 }
                 $data['provider_id'] = $companyProvider->provider_id;
@@ -107,7 +122,17 @@ class PaymentEngineService
                 'ip_address' => request()->ip(),
             ];
 
-            $payment = $this->paymentRepository->create($paymentData);
+            try {
+                $payment = $this->paymentRepository->create($paymentData);
+            } catch (UniqueConstraintViolationException $e) {
+                if (! empty($paymentData['idempotency_key'])) {
+                    throw ValidationException::withMessages([
+                        'idempotency_key' => ['Un paiement avec cette clé d\'idempotence existe déjà.'],
+                    ]);
+                }
+
+                throw $e;
+            }
 
             // Ajouter les articles si présents
             if (isset($data['items']) && is_array($data['items'])) {

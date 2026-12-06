@@ -9,6 +9,7 @@ namespace App\Domain\Provider\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\ProviderHealthStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Database\Factories\CompanyProviderFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CompanyProvider extends Model
 {
-    use HasFactory, SoftDeletes;
+    use BelongsToCompany, HasFactory, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse

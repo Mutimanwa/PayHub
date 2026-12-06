@@ -26,6 +26,7 @@ class CustomerController extends Controller
     public function index(int $companyId, Request $request): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $perPage = $request->input('per_page', 15);
         $search = $request->input('search');
@@ -75,6 +76,7 @@ class CustomerController extends Controller
     public function store(Request $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $validated = $request->validate([
             'first_name' => ['nullable', 'string', 'max:100'],
@@ -105,6 +107,9 @@ class CustomerController extends Controller
     public function show(int $companyId, int $customerId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
+        // Double verrou : le client doit appartenir à l'entreprise de l'URL (404 sinon).
+        Customer::where('company_id', $companyId)->findOrFail($customerId);
         $result = $this->customerService->getCustomerWithStats($customerId);
 
         return response()->json([
@@ -122,6 +127,7 @@ class CustomerController extends Controller
     public function update(Request $request, int $companyId, int $customerId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $customer = Customer::where('company_id', $companyId)
             ->findOrFail($customerId);
 
@@ -154,6 +160,7 @@ class CustomerController extends Controller
     public function activate(int $companyId, int $customerId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $customer = Customer::where('company_id', $companyId)
             ->findOrFail($customerId);
 
@@ -172,6 +179,7 @@ class CustomerController extends Controller
     public function deactivate(int $companyId, int $customerId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $customer = Customer::where('company_id', $companyId)
             ->findOrFail($customerId);
 
@@ -190,6 +198,7 @@ class CustomerController extends Controller
     public function block(int $companyId, int $customerId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $customer = Customer::where('company_id', $companyId)
             ->findOrFail($customerId);
 
@@ -208,6 +217,7 @@ class CustomerController extends Controller
     public function stats(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $stats = $this->customerService->getStats($companyId);
 
         return response()->json([
@@ -222,6 +232,7 @@ class CustomerController extends Controller
     public function top(int $companyId, Request $request): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $limit = $request->input('limit', 10);
 
         $customers = $this->customerService->getTopCustomers($companyId, $limit);

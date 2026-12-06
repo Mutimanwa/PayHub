@@ -5,51 +5,46 @@ namespace App\Domain\Payout\Policies;
 use App\Domain\Identity\Models\User;
 use App\Domain\Payout\Models\Payout;
 use App\Shared\Enums\PermissionEnum;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class PayoutPolicy
 {
     use HandlesAuthorization;
 
+    public function before(User $user, string $ability): ?bool
+    {
+        return $user->isPlatformAdmin() ? true : null;
+    }
+
     public function viewAny(User $user): bool
     {
-        return $this->isAdmin($user) || $user->hasPermission(PermissionEnum::VIEW_REPORTS->value);
+        return app(TenantContext::class)->hasTenant()
+            && $user->hasPermission(PermissionEnum::VIEW_PAYMENTS->value);
     }
 
     public function view(User $user, Payout $payout): bool
     {
-        if ($user->role?->name === 'super_admin') {
-            return true;
-        }
-
-        return $user->company_id === $payout->company_id;
+        return $user->belongsToCompany($payout->company_id)
+            && $user->hasPermission(PermissionEnum::VIEW_PAYMENTS->value);
     }
 
     public function create(User $user): bool
     {
-        return in_array($user->role?->name, ['super_admin', 'admin'], true);
+        return app(TenantContext::class)->hasTenant()
+            && $user->hasPermission(PermissionEnum::CREATE_PAYMENT->value);
     }
 
     public function process(User $user, Payout $payout): bool
     {
-        if (! $this->isAdmin($user)) {
-            return false;
-        }
-
-        return $user->role?->name === 'super_admin' || $user->company_id === $payout->company_id;
+        return $user->belongsToCompany($payout->company_id)
+            && $user->hasPermission(PermissionEnum::CREATE_PAYMENT->value);
     }
 
     public function cancel(User $user, Payout $payout): bool
     {
-        if (! $payout->canBeCancelled()) {
-            return false;
-        }
-
-        return $this->process($user, $payout);
-    }
-
-    private function isAdmin(User $user): bool
-    {
-        return in_array($user->role?->name, ['super_admin', 'admin'], true);
+        return $payout->canBeCancelled()
+            && $user->belongsToCompany($payout->company_id)
+            && $user->hasPermission(PermissionEnum::CANCEL_PAYMENT->value);
     }
 }

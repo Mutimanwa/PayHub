@@ -12,6 +12,7 @@ use App\Domain\Identity\Repositories\ApiKeyRepository;
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\ApiKeyEnvironment;
 use App\Shared\Enums\ApiKeyStatus;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class ApiKeyService
@@ -127,23 +128,35 @@ class ApiKeyService
         $apiKey = $this->apiKeyRepository->findByPublicKey($publicKey);
 
         if (! $apiKey) {
+            // Coût bcrypt comparable même pour une clé publique inconnue (anti-sondage temporel).
+            Hash::check($secretKey, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi');
+
             return null;
         }
 
-        // Vérifier le statut
         if (! $apiKey->isActive()) {
             return null;
         }
 
-        // Vérifier la clé secrète
-        if (! \Hash::check($secretKey, $apiKey->secret_hash)) {
+        // Vérifier le secret avant tout autre rejet afin de garder un coût constant.
+        $secretValid = Hash::check($secretKey, $apiKey->secret_hash);
+
+        if (! $secretValid || ! $apiKey->matchesKeyPair($publicKey, $secretKey)) {
             return null;
         }
 
-        // Vérifier l'IP
         if ($ip && ! $apiKey->isIpAllowed($ip)) {
             return null;
         }
+
+        // Une entreprise suspendue ou inactive ne peut plus utiliser ses clés API.
+        $company = Company::withoutTenancy()->find($apiKey->company_id);
+        if (! $company || $company->status->isBlocking()) {
+            return null;
+        }
+
+        $apiKey->setRelation('company', $company);
+        $apiKey->markAsUsed();
 
         return $apiKey;
     }

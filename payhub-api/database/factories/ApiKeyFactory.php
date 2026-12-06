@@ -15,10 +15,13 @@ class ApiKeyFactory extends Factory
     protected $model = ApiKey::class;
 
     /**
+     * Secret en clair correspondant à secret_hash dans les tests (format réel sk_test_*).
+     *
      * @extends Factory<ApiKey>
-     * Secret en clair correspondant à secret_hash dans les tests : "test_secret".
      */
-    public const TEST_SECRET = 'test_secret';
+    public const TEST_SECRET = 'sk_test_payhub-phpunit-fixture-only';
+
+    public const TEST_LIVE_SECRET = 'sk_live_payhub-phpunit-fixture-only';
 
     public function definition(): array
     {
@@ -45,6 +48,8 @@ class ApiKeyFactory extends Factory
         return $this->state(fn () => [
             'environment' => ApiKeyEnvironment::PRODUCTION->value,
             'public_key' => 'pk_live_'.Str::random(32),
+            'secret_hash' => Hash::make(self::TEST_LIVE_SECRET),
+            'secret_last_four' => substr(self::TEST_LIVE_SECRET, -4),
         ]);
     }
 }

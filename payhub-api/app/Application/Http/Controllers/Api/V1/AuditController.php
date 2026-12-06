@@ -10,6 +10,7 @@ use App\Application\Http\Controllers\Controller;
 use App\Application\Http\Resources\AuditLogResource;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Audit\Services\AuditService;
+use App\Domain\Merchant\Models\Company;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -24,6 +25,9 @@ class AuditController extends Controller
      */
     public function index(int $companyId, Request $request): JsonResponse
     {
+        $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
+
         $perPage = $request->input('per_page', 15);
         $search = $request->input('search');
 
@@ -50,6 +54,9 @@ class AuditController extends Controller
      */
     public function show(int $companyId, int $logId): JsonResponse
     {
+        $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
+
         $log = AuditLog::where('company_id', $companyId)
             ->with(['user', 'company'])
             ->findOrFail($logId);
@@ -65,6 +72,9 @@ class AuditController extends Controller
      */
     public function critical(int $companyId, Request $request): JsonResponse
     {
+        $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
+
         $perPage = $request->input('per_page', 15);
         $logs = AuditLog::forCompany($companyId)
             ->critical()
@@ -88,6 +98,9 @@ class AuditController extends Controller
      */
     public function stats(int $companyId): JsonResponse
     {
+        $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
+
         $stats = $this->auditService->getStats($companyId);
 
         return response()->json([
@@ -101,6 +114,9 @@ class AuditController extends Controller
      */
     public function byPeriod(int $companyId, Request $request): JsonResponse
     {
+        $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
+
         $request->validate([
             'start' => ['required', 'date'],
             'end' => ['required', 'date'],
@@ -130,6 +146,9 @@ class AuditController extends Controller
      */
     public function export(int $companyId, Request $request): JsonResponse
     {
+        $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
+
         $request->validate([
             'start' => ['nullable', 'date'],
             'end' => ['nullable', 'date'],

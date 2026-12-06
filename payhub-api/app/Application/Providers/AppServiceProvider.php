@@ -3,6 +3,7 @@
 namespace App\Application\Providers;
 
 use App\Domain\Identity\Models\ApiKey;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Http\Request;
@@ -16,7 +17,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Cycle de vie borné à la requête / au job (réinitialisé sous Octane et dans la queue).
+        $this->app->scoped(TenantContext::class, fn () => new TenantContext);
     }
 
     /**
@@ -45,8 +47,10 @@ class AppServiceProvider extends ServiceProvider
                 return Limit::perMinute(max($perMinute, 1))->by('pk:'.$publicKey);
             }
 
-            if ($user = $request->user()) {
-                return Limit::perMinute((int) config('payhub.rate_limits.user', 300))->by('user:'.$user->getAuthIdentifier());
+            // throttle:api s'exécute avant auth:sanctum : quota par jeton Bearer sans requête SQL.
+            if ($bearer = $request->bearerToken()) {
+                return Limit::perMinute((int) config('payhub.rate_limits.user', 300))
+                    ->by('bearer:'.hash('sha256', $bearer));
             }
 
             return Limit::perMinute((int) config('payhub.rate_limits.guest', 120))->by('ip:'.$request->ip());

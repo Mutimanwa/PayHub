@@ -34,6 +34,7 @@ class NotificationController extends Controller
     public function index(int $companyId, Request $request): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $perPage = $request->input('per_page', 15);
 
         $notifications = $this->notificationRepository->getByCompanyId($companyId, $perPage);
@@ -56,6 +57,7 @@ class NotificationController extends Controller
     public function store(CreateNotificationRequest $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $notification = $this->notificationService->send(
             $company,
@@ -80,6 +82,7 @@ class NotificationController extends Controller
     public function show(int $companyId, int $notificationId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $notification = Notification::where('company_id', $companyId)
             ->findOrFail($notificationId);
 
@@ -95,6 +98,7 @@ class NotificationController extends Controller
     public function retry(int $companyId, int $notificationId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $notification = Notification::where('company_id', $companyId)
             ->findOrFail($notificationId);
 
@@ -123,6 +127,7 @@ class NotificationController extends Controller
     public function indexTemplates(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $templates = $this->notificationRepository->getTemplatesByCompanyId($companyId);
 
         return response()->json([
@@ -137,6 +142,7 @@ class NotificationController extends Controller
     public function storeTemplate(CreateTemplateRequest $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $data = $request->validated();
         $data['company_id'] = $companyId;
@@ -156,6 +162,7 @@ class NotificationController extends Controller
     public function updateTemplate(CreateTemplateRequest $request, int $companyId, int $templateId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $template = NotificationTemplate::where('company_id', $companyId)
             ->findOrFail($templateId);
 
@@ -174,6 +181,7 @@ class NotificationController extends Controller
     public function destroyTemplate(int $companyId, int $templateId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $template = NotificationTemplate::where('company_id', $companyId)
             ->findOrFail($templateId);
 

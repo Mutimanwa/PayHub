@@ -34,7 +34,8 @@ class ApiKeyRepository
      */
     public function findByPublicKey(string $publicKey): ?ApiKey
     {
-        return ApiKey::where('public_key', $publicKey)->first();
+        // La résolution d'identité d'une clé ne doit jamais dépendre d'un tenant préexistant.
+        return ApiKey::withoutTenancy()->where('public_key', $publicKey)->first();
     }
 
     /**

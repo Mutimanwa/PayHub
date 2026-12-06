@@ -11,6 +11,11 @@ class DeveloperPolicy
 {
     use HandlesAuthorization;
 
+    public function before(User $user, string $ability): ?bool
+    {
+        return $user->isPlatformAdmin() ? true : null;
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->hasPermission(PermissionEnum::VIEW_API_KEYS->value);
@@ -18,11 +23,8 @@ class DeveloperPolicy
 
     public function view(User $user, DeveloperApp $app): bool
     {
-        if ($user->role?->name === 'super_admin') {
-            return true;
-        }
 
-        return $user->company_id === $app->company_id
+        return $user->belongsToCompany($app->company_id)
             && $user->hasPermission(PermissionEnum::VIEW_API_KEYS->value);
     }
 
@@ -33,21 +35,15 @@ class DeveloperPolicy
 
     public function update(User $user, DeveloperApp $app): bool
     {
-        if ($user->role?->name === 'super_admin') {
-            return true;
-        }
 
-        return $user->company_id === $app->company_id
+        return $user->belongsToCompany($app->company_id)
             && $user->hasPermission(PermissionEnum::CREATE_API_KEY->value);
     }
 
     public function delete(User $user, DeveloperApp $app): bool
     {
-        if ($user->role?->name === 'super_admin') {
-            return true;
-        }
 
-        return $user->company_id === $app->company_id
+        return $user->belongsToCompany($app->company_id)
             && $user->hasPermission(PermissionEnum::REVOKE_API_KEY->value);
     }
 }

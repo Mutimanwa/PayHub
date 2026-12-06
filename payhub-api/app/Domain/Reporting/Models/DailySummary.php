@@ -9,6 +9,7 @@ namespace App\Domain\Reporting\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Support\DateRange;
+use App\Shared\Tenancy\BelongsToCompany;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class DailySummary extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */

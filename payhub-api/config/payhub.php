@@ -33,6 +33,11 @@ return [
     'webhooks' => [
         'max_retries' => (int) env('WEBHOOK_MAX_RETRIES', 5),
         'timeout' => (int) env('WEBHOOK_TIMEOUT_SECONDS', 10),
+        // Fenêtre anti-rejeu des webhooks PSP entrants (±5 minutes par défaut).
+        'incoming_tolerance_seconds' => (int) env('WEBHOOK_INCOMING_TOLERANCE_SECONDS', 300),
+        // Exception de développement UNIQUEMENT (driver « fake » en APP_ENV=local).
+        // Désactivée par défaut : sans secret ou sans signature, un webhook est rejeté 401.
+        'allow_unsigned_fake' => (bool) env('PAYHUB_ALLOW_UNSIGNED_FAKE_WEBHOOK', false),
     ],
 
     /*

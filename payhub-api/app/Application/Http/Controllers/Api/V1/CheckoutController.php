@@ -25,6 +25,7 @@ class CheckoutController extends Controller
     public function store(Request $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $session = $this->CheckoutSessionService->createSession($company, $request->all());
 
@@ -151,6 +152,7 @@ class CheckoutController extends Controller
     public function index(int $companyId, Request $request): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $sessions = CheckoutSession::where('company_id', $companyId)
             ->with('payment')
@@ -185,6 +187,7 @@ class CheckoutController extends Controller
     public function stats(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $stats = $this->CheckoutSessionService->getStats($companyId);
 
         return response()->json([

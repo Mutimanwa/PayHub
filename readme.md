@@ -39,7 +39,7 @@ PayHub est une API REST **multi-tenant** qui permet à des entreprises (marchand
 | Reporting & Audit | Tableaux de bord marchand et plateforme, rapports mis en cache (`report_cache`), résumés journaliers, `audit_logs` append-only | Requêtes portables SQLite / MySQL 8 / PostgreSQL |
 | Modules Lot 2 | Abonnements, split payments, fraude avancée, exports PDF, vrai TOTP 2FA, vrais payouts | Hors MVP critique (voir plan D5) |
 
-L'API expose **189 routes versionnées** sous `/api/v1` (listables via `php artisan route:list --path=api/v1`).
+L'API expose **188 routes versionnées** sous `/api/v1` (listables via `php artisan route:list --path=api/v1`).
 
 ---
 
@@ -154,6 +154,12 @@ POST /api/v1/auth/logout
 
 `POST /auth/login` et `POST /auth/register` retournent `access_token`, `refresh_token` (64 caractères hexadécimaux, stocké uniquement en SHA-256) et `expires_in`.
 
+**Onboarding sécurisé (M1)** :
+- Sans `invitation_token`, `POST /auth/register` crée une nouvelle `Company` en statut **`pending`** (lecture/configuration seule, aucun paiement tant qu'un administrateur plateforme ne l'a pas activée via `POST /api/v1/companies/{company}/activate`) et rattache l'utilisateur dans `company_users` avec le rôle **`merchant_owner`**.
+- Les champs `role_id`, `company_id`, `role`, `status` et `is_admin` sont **rejetés (`422`)** à l'inscription publique : aucune auto-élévation de privilèges possible.
+- Pour rejoindre une entreprise existante, un membre habilité génère une invitation (`POST /api/v1/companies/{company}/invitations` avec `email` + `role_id` marchand). Le jeton retourné (HMAC-SHA256, usage unique, validité ≤ 72 h, lié à l'email invité) est passé en `invitation_token` lors de `POST /auth/register`.
+- Sur les routes métier, `X-Company-Id` sélectionne l'entreprise courante parmi les rattachements `company_users` de l'utilisateur (automatique s'il n'en a qu'une) ; toute incohérence entre en-tête, URL et corps renvoie `403`. Les routes `/auth/2fa/*` sont désactivées tant qu'un vérificateur TOTP réel n'est pas branché (lot 2).
+
 ### 2. Serveur marchand (clés API)
 
 ```http
@@ -163,9 +169,18 @@ X-SECRET-KEY: sk_test_...
 Content-Type: application/json
 ```
 
-- Les clés sont liées à une entreprise (`company_id`) et à un environnement (`sandbox` / `live`).
-- Le secret n'est jamais stocké en clair (hachage SHA-256 + préfixe de recherche).
+- Les clés sont liées à une entreprise (`company_id`) et à un environnement (`sandbox` via `pk_test_`/`sk_test_`, ou `production` via `pk_live_`/`sk_live_`). Un paiement ne peut être initié que dans l'environnement exact de la clé utilisée et sur un fournisseur configuré dans le même mode.
+- Le secret n'est jamais stocké en clair : hachage **bcrypt** (`Hash::check`) + 4 derniers caractères d'affichage (`secret_last_four`).
+- Une clé API machine ne peut jamais créer/modifier des utilisateurs, d'autres clés API ou des applications OAuth (anti-persistance en cas de fuite d'une clé serveur).
 - Quotas par défaut (`config/payhub.php`) : 100 req/min par clé API, 300 req/min par utilisateur, 120 req/min invité ; surcharge par clé via `api_keys.rate_limit`.
+
+### 3. Webhooks PSP entrants
+
+`POST /api/v1/webhooks/provider/{provider}` est **fail-closed** (`401` par défaut) :
+- **Format générique HMAC-SHA256** : en-têtes `X-Webhook-Timestamp: <unix>` et `X-Webhook-Signature: sha256=<hex>`, calculés sur `"{timestamp}.{corps_brut_json}"` avec le `webhook_secret` de la configuration fournisseur de l'entreprise. Fenêtre anti-rejeu : **±300 s** (`WEBHOOK_INCOMING_TOLERANCE_SECONDS`).
+- **Stripe** : en-tête `Stripe-Signature: t=<unix>,v1=<hex>` sur `"{t}.{corps_brut_json}"` (`payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded` normalisés).
+- L'entreprise est authentifiée **par la clé secrète qui valide la signature**, jamais par `company_id` dans le corps. Toute cible (`company_id` ou paiement) appartenant à une autre entreprise ou initiée via un autre PSP est rejetée (`403`).
+- **Idempotence** : contrainte `UNIQUE(provider_id, external_event_id)` (`id` / `event_id` du corps, ou empreinte SHA-256 du corps brut en secours). Un rejeu renvoie `200` avec `duplicate: true` sans retraiter le paiement.
 
 ### Format de réponse & traçabilité
 
@@ -191,7 +206,7 @@ php artisan test
 
 **État vérifié à la fin de M0** :
 - `composer validate --strict` : valide (`composer.lock` régénéré sans Spatie, avec Larastan) ;
-- `php artisan route:list --path=api/v1` : **189 routes**, aucune exception au boot ;
+- `php artisan route:list --path=api/v1` : **188 routes**, aucune exception au boot ;
 - `php artisan migrate:fresh --seed --force` (SQLite) : **OK** ; les 49 modèles de domaine pointent tous vers une table existante (vérifié par test automatisé) ;
 - `vendor/bin/pint --test` : **OK** ;
 - `vendor/bin/phpstan analyse` (niveau 5) : **0 erreur, 0 classe/méthode inconnue, aucune baseline** ;
@@ -207,7 +222,7 @@ La CI GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) ex
 
 | Commande | Rôle |
 |---|---|
-| `php artisan route:list --path=api/v1` | Lister les 189 routes de l'API v1 |
+| `php artisan route:list --path=api/v1` | Lister les 188 routes de l'API v1 |
 | `php artisan migrate:fresh --seed` | Recréer la base (dev uniquement) et charger référentiels + démo locale |
 | `php artisan payhub:cleanup-logs --days=30` | Purger `api_requests` et `provider_logs` anciens (**préserve `audit_logs`**, append-only) |
 | `php artisan payhub:test-data --count=10 --company=1` | Générer des paiements fictifs (**refusé hors `local`/`testing`**, utilise uniquement un `CompanyProvider` actif réel) |
@@ -248,7 +263,7 @@ Les identifiants PSP par entreprise (`provider_credentials`) sont stockés chiff
 │   ├── config/                       # auth.php (sanctum + guard api-key), payhub.php, ...
 │   ├── database/                     # 11 migrations consolidées, factories, seeders
 │   ├── docker/entrypoint.sh          # Entrée conteneur (vendor persistant, APP_KEY non destructive)
-│   ├── routes/                       # api.php (189 routes v1), web.php, console.php (scheduler)
+│   ├── routes/                       # api.php (188 routes v1), web.php, console.php (scheduler)
 │   ├── scripts/install.sh            # Installeur local idempotent
 │   ├── tests/                        # Feature & Unit (PHPUnit 11)
 │   ├── Dockerfile                    # PHP 8.3-cli + pdo_mysql/pgsql, bcmath, intl, gd, redis

@@ -166,7 +166,9 @@ class CompanyProviderService
                 'is_available' => $companyProvider->isAvailable(),
                 'priority' => $companyProvider->priority,
                 'last_health_check' => $companyProvider->last_health_check,
-                'credentials' => $companyProvider->credentials,
+                // Ne jamais renvoyer les secrets PSP déchiffrés en lecture.
+                'has_credentials' => ! empty($companyProvider->credentials),
+                'has_webhook_secret' => ! empty($companyProvider->getCredential('webhook_secret')),
             ];
         })->toArray();
     }
@@ -206,20 +208,22 @@ class CompanyProviderService
     /**
      * Récupère le fournisseur actif avec la priorité la plus haute pour une entreprise
      */
-    public function getPreferredProvider(Company $company): ?CompanyProvider
+    public function getPreferredProvider(Company $company, ?string $mode = null): ?CompanyProvider
     {
+        $matchesMode = fn (CompanyProvider $cp): bool => $mode === null || $cp->mode === $mode;
+
         // Essayer d'abord le fournisseur par défaut
         $default = $this->companyProviderRepository->getDefaultByCompanyId($company->id);
 
-        if ($default && $default->isAvailable() && $default->isActive()) {
+        if ($default && $default->isAvailable() && $default->isActive() && $matchesMode($default)) {
             return $default;
         }
 
-        // Sinon, prendre le premier disponible par priorité
+        // Sinon, prendre le premier disponible par priorité dans le mode demandé
         $providers = $this->companyProviderRepository->getActiveByCompanyId($company->id);
 
         foreach ($providers as $provider) {
-            if ($provider->isAvailable() && $provider->isActive()) {
+            if ($provider->isAvailable() && $provider->isActive() && $matchesMode($provider)) {
                 return $provider;
             }
         }

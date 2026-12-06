@@ -9,11 +9,14 @@ namespace App\Domain\Wallet\Models;
 
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\WalletTransactionType;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class WalletTransaction extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -125,5 +128,10 @@ class WalletTransaction extends Model
     public function scopeBetweenDates($query, string $start, string $end)
     {
         return $query->whereBetween('created_at', [$start, $end]);
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'wallet';
     }
 }

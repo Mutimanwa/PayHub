@@ -39,7 +39,7 @@ return new class extends Migration
             $table->string('customer_email', 150)->nullable();
             $table->string('customer_phone', 50)->nullable();
             $table->string('idempotency_key')->nullable();
-            $table->index(['company_id', 'idempotency_key'], 'payments_company_idempotency_idx');
+            $table->unique(['company_id', 'idempotency_key'], 'payments_company_idempotency_idx');
             $table->json('metadata')->nullable();
             $table->timestamp('expires_at')->nullable();
             $table->string('redirect_url')->nullable();

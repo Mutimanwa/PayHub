@@ -32,6 +32,7 @@ class SubscriptionController extends Controller
     public function index(int $companyId, Request $request): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $perPage = $request->input('per_page', 15);
 
         $subscriptions = $this->subscriptionRepository->getByCompanyId($companyId, $perPage);
@@ -69,6 +70,7 @@ class SubscriptionController extends Controller
     public function store(Request $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $validated = $request->validate([
             'customer_id' => ['required', 'string', 'max:255'],
@@ -100,6 +102,7 @@ class SubscriptionController extends Controller
     public function show(int $companyId, int $subscriptionId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $subscription = Subscription::where('company_id', $companyId)
             ->with(['initialPayment', 'invoices'])
             ->findOrFail($subscriptionId);
@@ -119,6 +122,7 @@ class SubscriptionController extends Controller
     public function cancel(Request $request, int $companyId, int $subscriptionId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $subscription = Subscription::where('company_id', $companyId)
             ->findOrFail($subscriptionId);
 
@@ -140,6 +144,7 @@ class SubscriptionController extends Controller
     public function stats(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $stats = $this->subscriptionService->getStats($companyId);
 
         return response()->json([
@@ -156,6 +161,7 @@ class SubscriptionController extends Controller
     public function invoices(int $companyId, int $subscriptionId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $subscription = Subscription::where('company_id', $companyId)
             ->findOrFail($subscriptionId);
 
@@ -173,6 +179,7 @@ class SubscriptionController extends Controller
     public function showInvoice(int $companyId, int $subscriptionId, int $invoiceId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $subscription = Subscription::where('company_id', $companyId)
             ->findOrFail($subscriptionId);
 
@@ -192,6 +199,7 @@ class SubscriptionController extends Controller
     public function payInvoice(Request $request, int $companyId, int $subscriptionId, int $invoiceId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $subscription = Subscription::where('company_id', $companyId)
             ->findOrFail($subscriptionId);
 

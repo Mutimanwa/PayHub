@@ -14,6 +14,7 @@ use App\Domain\Wallet\Models\WalletTransaction;
 use App\Shared\Enums\PaymentEnvironment;
 use App\Shared\Enums\PaymentStatus;
 use App\Shared\Support\DateRange;
+use App\Shared\Tenancy\BelongsToCompany;
 use App\Shared\Traits\HasUuid;
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,7 +25,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Payment extends Model
 {
-    use HasFactory, HasUuid, SoftDeletes;
+    use BelongsToCompany, HasFactory, HasUuid, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse

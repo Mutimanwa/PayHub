@@ -9,11 +9,14 @@ namespace App\Domain\Payment\Models;
 
 use App\Domain\Identity\Models\User;
 use App\Shared\Enums\PaymentStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PaymentStatusHistory extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Indique si le modèle a des timestamps
      */
@@ -89,5 +92,10 @@ class PaymentStatusHistory extends Model
     public function scopeWithNewStatus($query, string $status)
     {
         return $query->where('new_status', $status);
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'payment';
     }
 }

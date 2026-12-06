@@ -12,6 +12,8 @@ use App\Application\Http\Requests\Webhook\ProviderWebhookRequest;
 use App\Application\Http\Resources\WebhookDeliveryResource;
 use App\Application\Http\Resources\WebhookEndpointResource;
 use App\Domain\Merchant\Models\Company;
+use App\Domain\Payment\Models\Payment;
+use App\Domain\Provider\Models\Provider;
 use App\Domain\Webhook\Models\MerchantWebhookDelivery;
 use App\Domain\Webhook\Models\MerchantWebhookEndpoint;
 use App\Domain\Webhook\Repositories\WebhookRepository;
@@ -34,6 +36,7 @@ class WebhookController extends Controller
     public function indexEndpoints(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $endpoints = $this->webhookRepository->getEndpointsByCompany($companyId);
 
         return response()->json([
@@ -48,6 +51,7 @@ class WebhookController extends Controller
     public function storeEndpoint(CreateWebhookEndpointRequest $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $endpoint = $this->webhookService->createEndpoint($company, $request->validated());
 
         return response()->json([
@@ -63,6 +67,7 @@ class WebhookController extends Controller
     public function updateEndpoint(CreateWebhookEndpointRequest $request, int $companyId, int $endpointId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $endpoint = MerchantWebhookEndpoint::where('company_id', $companyId)
             ->findOrFail($endpointId);
 
@@ -81,6 +86,7 @@ class WebhookController extends Controller
     public function destroyEndpoint(int $companyId, int $endpointId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $endpoint = MerchantWebhookEndpoint::where('company_id', $companyId)
             ->findOrFail($endpointId);
 
@@ -98,6 +104,7 @@ class WebhookController extends Controller
     public function activateEndpoint(int $companyId, int $endpointId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $endpoint = MerchantWebhookEndpoint::where('company_id', $companyId)
             ->findOrFail($endpointId);
 
@@ -115,6 +122,7 @@ class WebhookController extends Controller
     public function deactivateEndpoint(int $companyId, int $endpointId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $endpoint = MerchantWebhookEndpoint::where('company_id', $companyId)
             ->findOrFail($endpointId);
 
@@ -134,6 +142,7 @@ class WebhookController extends Controller
     public function indexDeliveries(int $companyId, Request $request): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $perPage = $request->input('per_page', 15);
 
         $deliveries = $this->webhookRepository->getDeliveriesByCompany($companyId, $perPage);
@@ -156,6 +165,7 @@ class WebhookController extends Controller
     public function retryDelivery(int $companyId, int $deliveryId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $delivery = MerchantWebhookDelivery::where('company_id', $companyId)
             ->findOrFail($deliveryId);
 
@@ -181,32 +191,45 @@ class WebhookController extends Controller
     /**
      * Reçoit un webhook d'un fournisseur
      */
-    public function handleProviderWebhook(ProviderWebhookRequest $request, string $providerSlug): JsonResponse
+    public function handleProviderWebhook(ProviderWebhookRequest $request, string $provider): JsonResponse
     {
-        try {
-            // Vérifier la signature si fournie
-            if ($request->has('signature')) {
-                // TODO: Vérifier la signature selon le fournisseur
-            }
+        $providerModel = $request->attributes->get('payhub_webhook_provider');
+        $company = $request->attributes->get('payhub_webhook_company');
+        /** @var Payment|null $payment */
+        $payment = $request->attributes->get('payhub_webhook_payment');
 
-            $webhook = $this->webhookService->processProviderWebhook([
-                'provider_id' => $request->input('provider_id'),
-                'payment_id' => $request->input('payment_id'),
-                'event' => $request->input('event'),
-                'payload' => $request->input('payload'),
-                'received_at' => now(),
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Webhook traité avec succès.',
-            ]);
-        } catch (\Exception $e) {
+        if (! $providerModel instanceof Provider || ! $company instanceof Company) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors du traitement du webhook.',
-                'error' => $e->getMessage(),
-            ], 500);
+                'message' => 'Contexte d\'authentification du webhook manquant.',
+            ], 403);
         }
+
+        $rawPayload = (string) $request->attributes->get('payhub_webhook_raw', $request->getContent());
+
+        $decoded = json_decode($rawPayload, true);
+        $payload = is_array($decoded) ? $decoded : [];
+        $event = (string) ($payload['event'] ?? $payload['type'] ?? '');
+
+        $result = $this->webhookService->ingestProviderWebhook(
+            $company,
+            $providerModel,
+            $payment,
+            $event,
+            $payload,
+            $rawPayload,
+            signatureVerified: $request->attributes->get('payhub_webhook_verified') === true
+        );
+
+        // 200 même en cas de doublon : acquittement idempotent pour stopper les renvois PSP.
+        return response()->json([
+            'success' => true,
+            'message' => $result['duplicate'] ? 'Webhook déjà reçu (idempotent).' : 'Webhook traité avec succès.',
+            'data' => [
+                'id' => $result['webhook']->id,
+                'duplicate' => $result['duplicate'],
+                'status' => $result['webhook']->status,
+            ],
+        ]);
     }
 }

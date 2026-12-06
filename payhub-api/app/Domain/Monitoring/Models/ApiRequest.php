@@ -8,11 +8,14 @@ namespace App\Domain\Monitoring\Models;
 
 use App\Domain\Identity\Models\ApiKey;
 use App\Domain\Merchant\Models\Company;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ApiRequest extends Model
 {
+    use BelongsToCompany;
+
     protected $table = 'api_requests';
 
     public $timestamps = false;
@@ -48,5 +51,15 @@ class ApiRequest extends Model
     public function apiKey(): BelongsTo
     {
         return $this->belongsTo(ApiKey::class);
+    }
+
+    public function tenancyAutoFillCompanyId(): bool
+    {
+        return false;
+    }
+
+    public function tenancyStrictOnCreate(): bool
+    {
+        return false;
     }
 }

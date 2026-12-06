@@ -28,6 +28,7 @@ class PayoutController extends Controller
     public function index(int $companyId, Request $request): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $perPage = $request->input('per_page', 15);
 
         $payouts = $this->payoutService->getPayoutsForCompany($companyId, $perPage);
@@ -50,6 +51,7 @@ class PayoutController extends Controller
     public function store(CreatePayoutRequest $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $payout = $this->payoutService->createPayout($company, $request->validated());
 
         return response()->json([
@@ -65,6 +67,7 @@ class PayoutController extends Controller
     public function show(int $companyId, int $payoutId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $payout = Payout::where('company_id', $companyId)
             ->findOrFail($payoutId);
 
@@ -80,6 +83,7 @@ class PayoutController extends Controller
     public function process(int $companyId, int $payoutId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $payout = Payout::where('company_id', $companyId)
             ->findOrFail($payoutId);
 
@@ -98,6 +102,7 @@ class PayoutController extends Controller
     public function cancel(CancelPayoutRequest $request, int $companyId, int $payoutId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $payout = Payout::where('company_id', $companyId)
             ->findOrFail($payoutId);
 
@@ -116,6 +121,7 @@ class PayoutController extends Controller
     public function stats(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $stats = $this->payoutService->getStatsForCompany($companyId);
 
         return response()->json([
@@ -130,6 +136,7 @@ class PayoutController extends Controller
     public function monthlyStats(int $companyId, Request $request): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $months = $request->input('months', 12);
 
         $stats = $this->payoutService->getMonthlyStats($companyId, $months);

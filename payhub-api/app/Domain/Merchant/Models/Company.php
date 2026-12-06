@@ -14,6 +14,7 @@ use App\Domain\Provider\Models\CompanyProvider;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Webhook\Models\MerchantWebhookEndpoint;
 use App\Shared\Enums\CompanyStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use App\Shared\Traits\HasStatus;
 use App\Shared\Traits\HasUuid;
 use Database\Factories\CompanyFactory;
@@ -26,7 +27,7 @@ use Illuminate\Support\Collection;
 
 class Company extends Model
 {
-    use HasFactory, HasStatus, HasUuid, SoftDeletes;
+    use BelongsToCompany, HasFactory, HasStatus, HasUuid, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -226,6 +227,21 @@ class Company extends Model
     /**
      * Résout la factory associée (modèles hors App\Models).
      */
+    /**
+     * Liaisons utilisateurs ↔ entreprise avec leur rôle local.
+     *
+     * @return HasMany<CompanyUser, $this>
+     */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(CompanyUser::class);
+    }
+
+    public function tenancySelfScoped(): bool
+    {
+        return true;
+    }
+
     protected static function newFactory(): CompanyFactory
     {
         return CompanyFactory::new();

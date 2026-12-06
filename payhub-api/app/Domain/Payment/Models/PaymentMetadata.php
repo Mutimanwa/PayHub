@@ -7,11 +7,14 @@
 
 namespace App\Domain\Payment\Models;
 
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PaymentMetadata extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -37,5 +40,10 @@ class PaymentMetadata extends Model
     public function scopeByKey($query, string $key)
     {
         return $query->where('key', $key);
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'payment';
     }
 }

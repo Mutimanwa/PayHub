@@ -9,11 +9,14 @@ namespace App\Domain\Payment\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\PaymentMethodType;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PaymentMethod extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -91,5 +94,10 @@ class PaymentMethod extends Model
     public function scopeByCode($query, string $code)
     {
         return $query->where('code', $code);
+    }
+
+    public function tenancyIncludesGlobalRecords(): bool
+    {
+        return true;
     }
 }

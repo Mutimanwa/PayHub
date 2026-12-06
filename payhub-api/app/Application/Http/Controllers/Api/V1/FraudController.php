@@ -34,6 +34,7 @@ class FraudController extends Controller
     public function indexRules(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $rules = $this->fraudRepository->getRulesByCompanyId($companyId);
 
         return response()->json([
@@ -48,6 +49,7 @@ class FraudController extends Controller
     public function storeRule(CreateFraudRuleRequest $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
 
         $data = $request->validated();
         $data['company_id'] = $companyId;
@@ -68,6 +70,7 @@ class FraudController extends Controller
     public function updateRule(CreateFraudRuleRequest $request, int $companyId, int $ruleId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $rule = FraudRule::where('company_id', $companyId)
             ->findOrFail($ruleId);
 
@@ -86,6 +89,7 @@ class FraudController extends Controller
     public function destroyRule(int $companyId, int $ruleId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $rule = FraudRule::where('company_id', $companyId)
             ->findOrFail($ruleId);
 
@@ -103,6 +107,7 @@ class FraudController extends Controller
     public function activateRule(int $companyId, int $ruleId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $rule = FraudRule::where('company_id', $companyId)
             ->findOrFail($ruleId);
 
@@ -120,6 +125,7 @@ class FraudController extends Controller
     public function deactivateRule(int $companyId, int $ruleId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $rule = FraudRule::where('company_id', $companyId)
             ->findOrFail($ruleId);
 
@@ -139,6 +145,7 @@ class FraudController extends Controller
     public function indexAlerts(int $companyId, Request $request): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $perPage = $request->input('per_page', 15);
         $status = $request->input('status');
 
@@ -171,6 +178,7 @@ class FraudController extends Controller
     public function showAlert(int $companyId, int $alertId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $alert = FraudAlert::whereHas('payment', function ($q) use ($companyId) {
             $q->where('company_id', $companyId);
         })->with(['payment', 'rule', 'reviewer'])
@@ -188,6 +196,7 @@ class FraudController extends Controller
     public function reviewAlert(ReviewFraudAlertRequest $request, int $companyId, int $alertId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $alert = FraudAlert::whereHas('payment', function ($q) use ($companyId) {
             $q->where('company_id', $companyId);
         })->findOrFail($alertId);
@@ -213,6 +222,7 @@ class FraudController extends Controller
     public function stats(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $stats = $this->fraudService->getFraudStats($companyId);
 
         return response()->json([

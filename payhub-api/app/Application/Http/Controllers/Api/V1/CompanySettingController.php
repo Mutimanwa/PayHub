@@ -25,6 +25,7 @@ class CompanySettingController extends Controller
     public function show(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('view', $company);
         $settings = $this->settingService->getSettings($company);
 
         return response()->json([
@@ -39,6 +40,7 @@ class CompanySettingController extends Controller
     public function update(UpdateCompanySettingsRequest $request, int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('update', $company);
         $settings = $this->settingService->updateSettings($company, $request->validated());
 
         return response()->json([
@@ -54,6 +56,7 @@ class CompanySettingController extends Controller
     public function toggleNotifications(int $companyId): JsonResponse
     {
         $company = Company::findOrFail($companyId);
+        $this->authorize('update', $company);
         $settings = $this->settingService->getSettings($company);
 
         $enabled = ! $settings->notifications_enabled;

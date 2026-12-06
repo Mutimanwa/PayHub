@@ -54,9 +54,8 @@ class LogApiRequestMiddleware
                 ? $principal
                 : $request->attributes->get('payhub_api_key');
 
-            $companyId = $principal instanceof User
-                ? $principal->company_id
-                : $apiKey?->company_id;
+            $companyId = $request->attributes->get('payhub_tenant_company_id')
+                ?? ($principal instanceof User ? $principal->company_id : $apiKey?->company_id);
 
             ApiRequest::create([
                 'company_id' => $companyId,

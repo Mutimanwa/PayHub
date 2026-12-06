@@ -11,11 +11,14 @@ use App\Domain\Identity\Models\User;
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\AuditAction;
 use App\Shared\Enums\AuditResourceType;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AuditLog extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -200,5 +203,15 @@ class AuditLog extends Model
         return $query->where('action', 'LIKE', "%{$search}%")
             ->orWhere('resource_type', 'LIKE', "%{$search}%")
             ->orWhere('ip_address', 'LIKE', "%{$search}%");
+    }
+
+    public function tenancyAutoFillCompanyId(): bool
+    {
+        return false;
+    }
+
+    public function tenancyStrictOnCreate(): bool
+    {
+        return false;
     }
 }
