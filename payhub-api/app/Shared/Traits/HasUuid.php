@@ -3,6 +3,7 @@
 /**
  * Trait pour gérer les UUIDs automatiquement
  */
+
 namespace App\Shared\Traits;
 
 use Illuminate\Support\Str;

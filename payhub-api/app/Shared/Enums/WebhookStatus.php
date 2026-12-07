@@ -3,6 +3,7 @@
 /**
  * Statuts possibles pour les webhooks
  */
+
 namespace App\Shared\Enums;
 
 enum WebhookStatus: string
@@ -18,7 +19,7 @@ enum WebhookStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PENDING => 'En attente',
             self::PROCESSING => 'En traitement',
             self::DELIVERED => 'Livré',

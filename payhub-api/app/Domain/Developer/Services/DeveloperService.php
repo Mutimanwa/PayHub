@@ -3,12 +3,12 @@
 /**
  * Service du portail développeur
  */
+
 namespace App\Domain\Developer\Services;
 
 use App\Domain\Developer\Models\DeveloperApp;
 use App\Domain\Developer\Repositories\DeveloperRepository;
 use App\Domain\Merchant\Models\Company;
-use Illuminate\Validation\ValidationException;
 
 class DeveloperService
 {
@@ -67,15 +67,24 @@ class DeveloperService
     {
         return [
             'version' => $version,
-            'base_url' => config('app.url') . '/api/' . $version,
+            'base_url' => config('app.url').'/api/'.$version,
             'authentication' => [
-                'type' => 'Bearer Token',
-                'header' => 'Authorization: Bearer {token}',
-                'description' => 'Utilisez le token obtenu lors de la connexion',
+                'type' => 'Clés API marchand (recommandé serveur-à-serveur) ou Bearer Token (dashboard)',
+                'headers' => [
+                    'X-PUBLIC-KEY' => 'pk_test_… (sandbox) ou pk_live_… (production)',
+                    'X-SECRET-KEY' => 'sk_test_… ou sk_live_… — transmis une seule fois à la création de la clé',
+                ],
+                'bearer_header' => 'Authorization: Bearer {token}',
+                'description' => 'Serveur-à-serveur : X-PUBLIC-KEY + X-SECRET-KEY. Dashboard : jeton Bearer obtenu via /auth/login.',
+            ],
+            'idempotency' => [
+                'header' => 'Idempotency-Key: <clé unique par opération>',
+                'description' => 'Obligatoire sur POST /payments et POST /refunds : même clé + même corps => même réponse (Idempotent-Replay: true) ; même clé + corps différent => 409.',
             ],
             'rate_limits' => [
-                'default' => '100 requêtes par minute',
-                'enterprise' => '2000 requêtes par minute',
+                'api_key' => '100 requêtes par minute et par clé publique (configurable par clé)',
+                'user' => '300 requêtes par minute et par jeton Bearer',
+                'guest' => '120 requêtes par minute et par IP',
             ],
             'endpoints' => $this->getEndpointsDocumentation(),
             'webhooks' => $this->getWebhooksDocumentation(),
@@ -156,20 +165,40 @@ class DeveloperService
     {
         return [
             'events' => [
-                'payment.succeeded' => 'Paiement réussi',
+                'payment.created' => 'Paiement créé / en attente de règlement',
+                'payment.succeeded' => 'Paiement réussi et net crédité au wallet',
                 'payment.failed' => 'Paiement échoué',
-                'payment.refunded' => 'Paiement remboursé',
+                'payment.expired' => 'Paiement expiré avant règlement',
+                'payment.refunded' => 'Remboursement total ou partiel comptabilisé',
                 'refund.succeeded' => 'Remboursement réussi',
                 'refund.failed' => 'Remboursement échoué',
             ],
+            'envelope' => [
+                'id' => 'evt_<ulid> — identifiant immuable de l\'événement (dédoublonnage côté marchand)',
+                'event' => 'Type d\'événement (ex. payment.succeeded)',
+                'created_at' => 'Horodatage ISO-8601 UTC',
+                'environment' => 'sandbox | production',
+                'payment_id' => 'Identifiant PayHub du paiement concerné (si applicable)',
+                'data' => 'Données métier de l\'événement (aucune clé secrète)',
+            ],
             'headers' => [
-                'X-Webhook-Signature' => 'Signature HMAC du payload',
-                'X-Webhook-Event' => 'Type d\'événement',
-                'X-Webhook-Delivery' => 'ID de livraison unique',
+                'X-PayHub-Signature' => 't=<unix_timestamp>,v1=<hmac_sha256_hex>',
+                'X-PayHub-Event' => 'Type d\'événement',
+                'X-PayHub-Delivery' => 'UUID de livraison (unique par endpoint et événement)',
+                'User-Agent' => 'PayHub-Webhooks/1.0',
             ],
             'security' => [
-                'type' => 'HMAC-SHA256',
-                'secret' => 'Configuré dans l\'endpoint webhook',
+                'type' => 'HMAC-SHA256 horodaté (format Stripe)',
+                'signed_payload' => '"{t}.{corps_brut_exact}" — vérifier hash_hmac(\'sha256\', $t.\'.\'.$rawBody, $secret) contre v1 avec hash_equals',
+                'timestamp_tolerance_seconds' => 300,
+                'secret' => 'Préfixe whsec_…, chiffré au repos et retourné UNE SEULE FOIS à la création/rotation de l\'endpoint',
+                'https_required_in_production' => true,
+            ],
+            'delivery' => [
+                'success' => 'Répondre 2xx en moins de 10 secondes',
+                'retry_delays_seconds' => [60, 300, 900, 3600, 21600],
+                'max_attempts' => 5,
+                'manual_replay' => 'POST /api/v1/webhooks/deliveries/{delivery_id_or_uuid}/retry',
             ],
         ];
     }

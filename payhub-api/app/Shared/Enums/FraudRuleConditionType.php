@@ -3,6 +3,7 @@
 /**
  * Types de conditions pour les règles de fraude
  */
+
 namespace App\Shared\Enums;
 
 enum FraudRuleConditionType: string
@@ -23,7 +24,7 @@ enum FraudRuleConditionType: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::AMOUNT_THRESHOLD => 'Seuil de montant',
             self::IP_BLACKLIST => 'Liste noire IP',
             self::EMAIL_BLACKLIST => 'Liste noire email',
@@ -42,9 +43,9 @@ enum FraudRuleConditionType: string
      */
     public function valueType(): string
     {
-        return match($this) {
+        return match ($this) {
             self::AMOUNT_THRESHOLD, self::HIGH_VELOCITY => 'numeric',
-            self::IP_BLACKLIST, self::EMAIL_BLACKLIST, 
+            self::IP_BLACKLIST, self::EMAIL_BLACKLIST,
             self::PHONE_BLACKLIST, self::CARD_BIN => 'array',
             self::GEOGRAPHIC_ANOMALY, self::DEVICE_FINGERPRINT => 'string',
             self::MULTIPLE_ATTEMPTS, self::UNUSUAL_PATTERN => 'object',

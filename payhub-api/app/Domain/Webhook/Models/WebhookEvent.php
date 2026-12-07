@@ -4,15 +4,19 @@
  * Modèle représentant un événement webhook à traiter
  * File d'attente des événements à envoyer aux marchands
  */
+
 namespace App\Domain\Webhook\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\WebhookStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class WebhookEvent extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -39,6 +43,8 @@ class WebhookEvent extends Model
 
     /**
      * Relation : L'événement appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -94,7 +100,7 @@ class WebhookEvent extends Model
     public function prepareRetry(): void
     {
         $this->attempts++;
-        $this->status = WebhookStatus::PENDING->value;
+        $this->status = WebhookStatus::PENDING;
         $this->save();
     }
 

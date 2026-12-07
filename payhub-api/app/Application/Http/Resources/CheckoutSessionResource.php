@@ -3,11 +3,17 @@
 /**
  * Resource pour les sessions de checkout
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Checkout\Models\CheckoutSession;
+use App\Shared\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin CheckoutSession
+ */
 class CheckoutSessionResource extends JsonResource
 {
     public function toArray(Request $request): array
@@ -15,8 +21,9 @@ class CheckoutSessionResource extends JsonResource
         return [
             'id' => $this->id,
             'token' => $this->token,
-            'amount' => (float) $this->amount,
+            'amount' => (int) $this->amount,
             'currency' => $this->currency,
+            'amount_formatted' => Money::ofMinor((int) $this->amount, (string) $this->currency)->format(),
             'status' => $this->status,
             'status_label' => $this->status_label,
             'is_valid' => $this->isValid(),

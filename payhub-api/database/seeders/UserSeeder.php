@@ -4,6 +4,8 @@ namespace Database\Seeders;
 
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\User;
+use App\Domain\Merchant\Models\Company;
+use App\Domain\Merchant\Models\CompanyUser;
 use App\Shared\Enums\UserStatus;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -17,22 +19,12 @@ class UserSeeder extends Seeder
         $adminRole = Role::where('name', 'admin')->first();
         $managerRole = Role::where('name', 'manager')->first();
         $developerRole = Role::where('name', 'developer')->first();
+        $company = Company::where('email', 'company@payhub.com')->first();
+        $password = Hash::make((string) config('payhub.seeders.demo_password', 'password123'));
 
-        // Super Admin
-        User::firstOrCreate(
-            ['email' => 'admin@payhub.com'],
-            [
-                'uuid' => (string) Str::uuid(),
-                'first_name' => 'Super',
-                'last_name' => 'Admin',
-                'email' => 'admin@payhub.com',
-                'phone' => '+1234567890',
-                'password' => Hash::make('password123'),
-                'status' => UserStatus::ACTIVE->value,
-                'role_id' => $superAdminRole->id,
-                'email_verified_at' => now(),
-            ]
-        );
+        if (! $adminRole || ! $managerRole || ! $developerRole) {
+            return;
+        }
 
         // Admin
         User::firstOrCreate(
@@ -43,10 +35,10 @@ class UserSeeder extends Seeder
                 'last_name' => 'Company',
                 'email' => 'admin@company.com',
                 'phone' => '+1234567891',
-                'password' => Hash::make('password123'),
+                'password' => $password,
                 'status' => UserStatus::ACTIVE->value,
                 'role_id' => $adminRole->id,
-                'company_id' => 1,
+                'company_id' => $company?->id,
                 'email_verified_at' => now(),
             ]
         );
@@ -60,10 +52,10 @@ class UserSeeder extends Seeder
                 'last_name' => 'Company',
                 'email' => 'manager@company.com',
                 'phone' => '+1234567892',
-                'password' => Hash::make('password123'),
+                'password' => $password,
                 'status' => UserStatus::ACTIVE->value,
                 'role_id' => $managerRole->id,
-                'company_id' => 1,
+                'company_id' => $company?->id,
                 'email_verified_at' => now(),
             ]
         );
@@ -77,10 +69,10 @@ class UserSeeder extends Seeder
                 'last_name' => 'Company',
                 'email' => 'developer@company.com',
                 'phone' => '+1234567893',
-                'password' => Hash::make('password123'),
+                'password' => $password,
                 'status' => UserStatus::ACTIVE->value,
                 'role_id' => $developerRole->id,
-                'company_id' => 1,
+                'company_id' => $company?->id,
                 'email_verified_at' => now(),
             ]
         );
@@ -92,18 +84,25 @@ class UserSeeder extends Seeder
                 [
                     'uuid' => (string) Str::uuid(),
                     'first_name' => "User {$i}",
-                    'last_name' => "Test",
+                    'last_name' => 'Test',
                     'email' => "user{$i}@company.com",
                     'phone' => "+123456789{$i}",
-                    'password' => Hash::make('password123'),
+                    'password' => $password,
                     'status' => UserStatus::ACTIVE->value,
                     'role_id' => $managerRole->id,
-                    'company_id' => 1,
+                    'company_id' => $company?->id,
                     'email_verified_at' => $i % 2 === 0 ? now() : null,
                 ]
             );
         }
 
-        $this->command->info('Utilisateurs créés avec succès.');
+        User::whereNotNull('company_id')->get()->each(function (User $user) {
+            CompanyUser::firstOrCreate(
+                ['company_id' => $user->company_id, 'user_id' => $user->id],
+                ['role_id' => $user->role_id, 'joined_at' => now()]
+            );
+        });
+
+        $this->command?->info('Utilisateurs de démonstration créés avec succès.');
     }
 }

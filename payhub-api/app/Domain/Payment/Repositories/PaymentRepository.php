@@ -3,6 +3,7 @@
 /**
  * Repository pour les paiements
  */
+
 namespace App\Domain\Payment\Repositories;
 
 use App\Domain\Payment\Models\Payment;
@@ -47,9 +48,12 @@ class PaymentRepository
     /**
      * Trouve un paiement par sa clé d'idempotence
      */
-    public function findByIdempotencyKey(string $key): ?Payment
+    public function findByIdempotencyKey(int $companyId, string $key): ?Payment
     {
-        return Payment::where('idempotency_key', $key)->first();
+        return Payment::withoutTenancy()
+            ->where('company_id', $companyId)
+            ->where('idempotency_key', $key)
+            ->first();
     }
 
     /**

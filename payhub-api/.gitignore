@@ -22,3 +22,7 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Documentation OpenAPI générée (l5-swagger)
+/storage/api-docs/*
+!/storage/api-docs/.gitignore

@@ -4,17 +4,20 @@
  * Service de gestion des intentions de paiement
  * Gère la création, la confirmation et l'annulation des intentions
  */
+
 namespace App\Domain\PaymentIntent\Services;
 
+use App\Core\Exceptions\PaymentProviderException;
 use App\Domain\Merchant\Models\Company;
+use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Services\PaymentEngineService;
 use App\Domain\PaymentIntent\Models\PaymentIntent;
 use App\Domain\PaymentIntent\Repositories\PaymentIntentRepository;
-use App\Domain\Provider\Models\Provider;
 use App\Domain\Provider\Services\CompanyProviderService;
+use App\Shared\Database\Transactions;
 use App\Shared\Enums\PaymentIntentStatus;
 use App\Shared\Enums\PaymentStatus;
-use Illuminate\Support\Facades\DB;
+use App\Shared\Rules\MinorAmount;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -31,7 +34,7 @@ class PaymentIntentService
      */
     public function createIntent(Company $company, array $data): PaymentIntent
     {
-        return DB::transaction(function () use ($company, $data) {
+        return Transactions::run(function () use ($company, $data) {
             // Valider les données
             $validated = $this->validateIntentData($data);
 
@@ -41,14 +44,14 @@ class PaymentIntentService
 
             if ($providerId) {
                 $companyProvider = $this->companyProviderService->getCompanyProvider($company, $providerId);
-                if (!$companyProvider || !$companyProvider->isActive()) {
+                if (! $companyProvider || ! $companyProvider->isActive()) {
                     throw ValidationException::withMessages([
                         'provider_id' => ['Ce fournisseur n\'est pas disponible pour cette entreprise.'],
                     ]);
                 }
             } else {
                 $companyProvider = $this->companyProviderService->getPreferredProvider($company);
-                if (!$companyProvider) {
+                if (! $companyProvider) {
                     throw ValidationException::withMessages([
                         'provider' => ['Aucun fournisseur disponible pour cette entreprise.'],
                     ]);
@@ -91,8 +94,8 @@ class PaymentIntentService
     private function validateIntentData(array $data): array
     {
         $rules = [
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'currency' => ['nullable', 'string', 'size:3'],
+            'amount' => ['required', 'integer', MinorAmount::positive()],
+            'currency' => ['nullable', 'string', 'regex:/^[A-Z]{3}$/'],
             'provider_id' => ['nullable', 'integer', 'exists:providers,id'],
             'payment_method_types' => ['nullable', 'array'],
             'payment_method_types.*' => ['string'],
@@ -116,12 +119,12 @@ class PaymentIntentService
     {
         $intent = $this->paymentIntentRepository->findByUuid($uuid);
 
-        if (!$intent) {
+        if (! $intent) {
             return null;
         }
 
         // Vérifier si l'intention a expiré
-        if ($intent->isExpired() && !$intent->status->isFinal()) {
+        if ($intent->isExpired() && ! $intent->status->isFinal()) {
             $intent->markAsExpired();
             $intent->refresh();
         }
@@ -136,7 +139,7 @@ class PaymentIntentService
     {
         $intent = $this->getIntent($uuid);
 
-        if (!$intent) {
+        if (! $intent) {
             return [
                 'valid' => false,
                 'error' => 'Intention de paiement introuvable.',
@@ -150,7 +153,7 @@ class PaymentIntentService
             ];
         }
 
-        if (!$intent->isValid()) {
+        if (! $intent->isValid()) {
             return [
                 'valid' => false,
                 'error' => 'Cette intention de paiement n\'est plus valide.',
@@ -171,7 +174,7 @@ class PaymentIntentService
     {
         $validation = $this->validateIntent($uuid, $clientSecret);
 
-        if (!$validation['valid']) {
+        if (! $validation['valid']) {
             return [
                 'success' => false,
                 'error' => $validation['error'],
@@ -181,79 +184,113 @@ class PaymentIntentService
 
         $intent = $validation['intent'];
 
-        return DB::transaction(function () use ($intent, $paymentData) {
-            // Vérifier que l'intention peut être confirmée
-            if (!$intent->canBeConfirmed()) {
-                return [
-                    'success' => false,
-                    'error' => 'Cette intention ne peut pas être confirmée.',
-                    'status' => $intent->status_label,
-                ];
-            }
+        // 1. Verrouiller l'intention et créer le paiement local en transaction courte (aucun réseau).
+        $prepared = Transactions::run(function () use ($intent, $paymentData): array {
+            $locked = PaymentIntent::withoutTenancy()
+                ->whereKey($intent->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            // Mettre à jour le statut
-            $intent->status = PaymentIntentStatus::PROCESSING->value;
-            $intent->save();
-
-            try {
-                // Créer le paiement
-                $payment = $this->paymentEngineService->createPayment([
-                    'company_id' => $intent->company_id,
-                    'provider_id' => $intent->provider_id,
-                    'amount' => $intent->amount,
-                    'currency' => $intent->currency,
-                    'status' => PaymentStatus::PENDING->value,
-                    'metadata' => [
-                        'payment_intent_uuid' => $intent->uuid,
-                        'payment_intent_id' => $intent->id,
-                    ],
-                    ...$paymentData,
-                ]);
-
-                // Traiter le paiement
-                $result = $this->paymentEngineService->processPayment($payment);
-
-                if ($result->status === PaymentStatus::SUCCESS) {
-                    // Marquer l'intention comme confirmée
-                    $intent->markAsConfirmed($payment->id);
-
-                    return [
-                        'success' => true,
-                        'payment' => $payment,
-                        'intent' => $intent,
-                    ];
-                } else {
-                    // Marquer l'intention comme échouée
-                    $intent->markAsFailed('Le paiement a échoué');
-
-                    return [
-                        'success' => false,
-                        'error' => 'Le paiement a échoué.',
-                        'status' => $intent->status_label,
-                        'payment' => $payment,
-                    ];
+            if ($locked->payment_id !== null && in_array($locked->status, [PaymentIntentStatus::PROCESSING, PaymentIntentStatus::SUCCEEDED], true)) {
+                $existingPayment = Payment::withoutTenancy()->find((int) $locked->payment_id);
+                if ($existingPayment !== null) {
+                    return ['intent' => $locked, 'payment' => $existingPayment, 'existing' => true];
                 }
-            } catch (\Exception $e) {
-                // Marquer l'intention comme échouée
-                $intent->markAsFailed($e->getMessage());
-
-                return [
-                    'success' => false,
-                    'error' => $e->getMessage(),
-                    'status' => $intent->status_label,
-                ];
             }
+
+            if (! $locked->canBeConfirmed()) {
+                return ['error' => true, 'intent' => $locked];
+            }
+
+            $locked->status = PaymentIntentStatus::PROCESSING;
+            $locked->save();
+
+            $payment = $this->paymentEngineService->createPayment([
+                'company_id' => $locked->company_id,
+                'provider_id' => $locked->provider_id,
+                'amount' => $locked->amount,
+                'currency' => $locked->currency,
+                'metadata' => [
+                    'payment_intent_uuid' => $locked->uuid,
+                    'payment_intent_id' => $locked->id,
+                ],
+                ...$paymentData,
+            ]);
+
+            $locked->update(['payment_id' => $payment->id]);
+
+            return ['intent' => $locked, 'payment' => $payment, 'existing' => false];
         });
+
+        if (isset($prepared['error'])) {
+            return [
+                'success' => false,
+                'error' => 'Cette intention ne peut pas être confirmée.',
+                'status' => $prepared['intent']->status_label,
+            ];
+        }
+
+        /** @var PaymentIntent $intent */
+        $intent = $prepared['intent'];
+        /** @var Payment $payment */
+        $payment = $prepared['payment'];
+
+        // 2. Initiation PSP HORS transaction SQL (M3).
+        try {
+            $result = $this->paymentEngineService->processPayment($payment);
+        } catch (PaymentProviderException $e) {
+            $intent->markAsFailed($e->getMessage());
+
+            return [
+                'success' => false,
+                'error' => $e->getMessage(),
+                'status' => $intent->status_label,
+                'payment' => $payment,
+            ];
+        }
+
+        $intent->update(['provider_intent_id' => $result->provider_transaction_id]);
+
+        if ($result->status === PaymentStatus::SUCCESS) {
+            $intent->markAsConfirmed((int) $result->id);
+
+            return [
+                'success' => true,
+                'pending' => false,
+                'payment' => $result,
+                'intent' => $intent->refresh(),
+            ];
+        }
+
+        if ($result->status === PaymentStatus::FAILED) {
+            $intent->markAsFailed('Le paiement a été refusé par le fournisseur.');
+
+            return [
+                'success' => false,
+                'error' => 'Le paiement a été refusé par le fournisseur.',
+                'status' => $intent->status_label,
+                'payment' => $result,
+            ];
+        }
+
+        // 3. PENDING / PROCESSING : attente d'action client ou de webhook PSP (PAS un échec).
+        return [
+            'success' => true,
+            'pending' => true,
+            'payment' => $result,
+            'intent' => $intent->refresh(),
+            'payment_action' => $result->metadata['_gateway_action'] ?? null,
+        ];
     }
 
     /**
      * Annule une intention de paiement
      */
-    public function cancelIntent(string $uuid, string $clientSecret, string $reason = null): array
+    public function cancelIntent(string $uuid, string $clientSecret, ?string $reason = null): array
     {
         $intent = $this->getIntent($uuid);
 
-        if (!$intent) {
+        if (! $intent) {
             return [
                 'success' => false,
                 'error' => 'Intention de paiement introuvable.',
@@ -267,7 +304,7 @@ class PaymentIntentService
             ];
         }
 
-        if (!$intent->canBeCancelled()) {
+        if (! $intent->canBeCancelled()) {
             return [
                 'success' => false,
                 'error' => 'Cette intention ne peut pas être annulée.',

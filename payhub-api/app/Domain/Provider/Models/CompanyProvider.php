@@ -4,17 +4,22 @@
  * Modèle représentant la configuration d'un fournisseur pour une entreprise
  * Permet à une entreprise de configurer un fournisseur avec ses propres identifiants
  */
+
 namespace App\Domain\Provider\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\ProviderHealthStatus;
+use App\Shared\Tenancy\BelongsToCompany;
+use Database\Factories\CompanyProviderFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CompanyProvider extends Model
 {
-    use SoftDeletes;
+    use BelongsToCompany, HasFactory, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -55,6 +60,8 @@ class CompanyProvider extends Model
 
     /**
      * Relation : La configuration appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -63,6 +70,8 @@ class CompanyProvider extends Model
 
     /**
      * Relation : La configuration appartient à un fournisseur
+     *
+     * @return BelongsTo<Provider, $this>
      */
     public function provider(): BelongsTo
     {
@@ -71,8 +80,10 @@ class CompanyProvider extends Model
 
     /**
      * Relation : La configuration a des identifiants détaillés
+     *
+     * @return HasOne<ProviderCredential, $this>
      */
-    public function credentialsDetail(): BelongsTo
+    public function credentialsDetail(): HasOne
     {
         return $this->hasOne(ProviderCredential::class);
     }
@@ -94,19 +105,66 @@ class CompanyProvider extends Model
     }
 
     /**
-     * Récupère une valeur de configuration
+     * Identifiants déchiffrés unifiés : `credentials` (JSON chiffré) enrichis des champs
+     * structurés de `ProviderCredential` lorsqu'ils sont renseignés.
+     *
+     * @return array<string, mixed>
      */
-    public function getCredential(string $key, $default = null)
+    public function resolvedCredentials(): array
     {
-        return $this->credentials[$key] ?? $default;
+        $credentials = is_array($this->credentials) ? $this->credentials : [];
+
+        if ($this->relationLoaded('credentialsDetail')) {
+            $detail = $this->getRelation('credentialsDetail');
+        } else {
+            $detail = ProviderCredential::withoutTenancy()
+                ->where('company_provider_id', $this->id)
+                ->first();
+            $this->setRelation('credentialsDetail', $detail);
+        }
+
+        if ($detail instanceof ProviderCredential) {
+            return array_merge($credentials, $detail->toCredentialArray());
+        }
+
+        return $credentials;
     }
 
     /**
-     * Met à jour la configuration
+     * Récupère une valeur de configuration déchiffrée (CompanyProvider + ProviderCredential).
+     */
+    public function getCredential(string $key, $default = null)
+    {
+        return $this->resolvedCredentials()[$key] ?? $default;
+    }
+
+    /**
+     * Met à jour la configuration chiffrée et synchronise ProviderCredential.
      */
     public function updateCredentials(array $credentials): void
     {
         $this->update(['credentials' => $credentials]);
+        $this->syncCredentialDetail($credentials);
+        $this->unsetRelation('credentialsDetail');
+    }
+
+    /**
+     * @param  array<string, mixed>  $credentials
+     */
+    public function syncCredentialDetail(array $credentials): void
+    {
+        $structured = array_intersect_key($credentials, array_flip([
+            'client_id', 'client_secret', 'api_key', 'api_secret', 'webhook_secret', 'merchant_id',
+        ]));
+
+        if ($structured === []) {
+            return;
+        }
+
+        ProviderCredential::withoutTenancy()->updateOrCreate(
+            ['company_provider_id' => $this->id],
+            $structured,
+        );
     }
 
     /**
@@ -161,5 +219,13 @@ class CompanyProvider extends Model
             ProviderHealthStatus::HEALTHY->value,
             ProviderHealthStatus::DEGRADED->value,
         ]);
+    }
+
+    /**
+     * Résout la factory associée (modèles hors App\Models).
+     */
+    protected static function newFactory(): CompanyProviderFactory
+    {
+        return CompanyProviderFactory::new();
     }
 }

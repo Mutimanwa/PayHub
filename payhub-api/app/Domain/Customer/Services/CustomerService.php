@@ -3,12 +3,14 @@
 /**
  * Service de gestion des clients
  */
+
 namespace App\Domain\Customer\Services;
 
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Customer\Repositories\CustomerRepository;
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\CustomerStatus;
+use App\Shared\Support\Money;
 use Illuminate\Validation\ValidationException;
 
 class CustomerService
@@ -82,7 +84,7 @@ class CustomerService
     {
         $customer = $this->customerRepository->findById($customerId);
 
-        if (!$customer) {
+        if (! $customer) {
             throw new \InvalidArgumentException('Client non trouvé.');
         }
 
@@ -93,8 +95,11 @@ class CustomerService
                 'total_spent' => $customer->total_spent,
                 'last_payment' => $customer->last_payment,
                 'avg_payment' => $customer->total_payments > 0
-                    ? round($customer->total_spent / $customer->total_payments, 2)
+                    ? Money::ofMinor($customer->total_spent, (string) ($customer->company->default_currency ?? 'EUR'))
+                        ->divide($customer->total_payments)
+                        ->minorAmount()
                     : 0,
+                'total_spent_by_currency' => $customer->total_spent_by_currency,
             ],
         ];
     }

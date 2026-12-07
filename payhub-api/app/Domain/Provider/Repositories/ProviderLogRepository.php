@@ -3,6 +3,7 @@
 /**
  * Repository pour les logs des fournisseurs
  */
+
 namespace App\Domain\Provider\Repositories;
 
 use App\Domain\Provider\Models\ProviderLog;
@@ -73,15 +74,15 @@ class ProviderLogRepository
     public function getSuccessRate(int $providerId): float
     {
         $total = ProviderLog::forProvider($providerId)->count();
-        
+
         if ($total === 0) {
             return 0;
         }
-        
+
         $success = ProviderLog::forProvider($providerId)
             ->where('http_code', '<', 400)
             ->count();
-        
+
         return round(($success / $total) * 100, 2);
     }
 }

@@ -3,11 +3,16 @@
 /**
  * Resource pour le portefeuille
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Wallet\Models\Wallet;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin Wallet
+ */
 class WalletResource extends JsonResource
 {
     public function toArray(Request $request): array
@@ -15,9 +20,12 @@ class WalletResource extends JsonResource
         return [
             'id' => $this->id,
             'currency' => $this->currency,
-            'balance' => (float) $this->balance,
-            'available_balance' => (float) $this->getAvailableBalance(),
-            'frozen_amount' => (float) $this->frozen_amount,
+            'balance' => (int) $this->balance,
+            'available_balance' => $this->getAvailableBalance(),
+            'frozen_amount' => (int) $this->frozen_amount,
+            'balance_formatted' => $this->balanceMoney()->format(),
+            'available_balance_formatted' => $this->availableBalanceMoney()->format(),
+            'frozen_amount_formatted' => $this->frozenAmountMoney()->format(),
             'status' => $this->status,
             'status_label' => $this->status_label,
             'is_active' => $this->isActive(),

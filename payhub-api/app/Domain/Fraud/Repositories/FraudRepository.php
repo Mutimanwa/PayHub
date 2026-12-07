@@ -3,6 +3,7 @@
 /**
  * Repository pour la détection de fraude
  */
+
 namespace App\Domain\Fraud\Repositories;
 
 use App\Domain\Fraud\Models\FraudAlert;
@@ -121,7 +122,7 @@ class FraudRepository
     /**
      * Récupère les alertes en attente
      */
-    public function getPendingAlerts(int $companyId = null, int $perPage = 15): LengthAwarePaginator
+    public function getPendingAlerts(?int $companyId = null, int $perPage = 15): LengthAwarePaginator
     {
         $query = FraudAlert::pending()->with(['payment', 'rule']);
 
@@ -159,7 +160,7 @@ class FraudRepository
     /**
      * Récupère les statistiques de fraude
      */
-    public function getStats(int $companyId = null): array
+    public function getStats(?int $companyId = null): array
     {
         $query = FraudAlert::query();
 

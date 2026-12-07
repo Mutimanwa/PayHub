@@ -3,6 +3,7 @@
 /**
  * Repository pour les configurations fournisseurs d'entreprise
  */
+
 namespace App\Domain\Provider\Repositories;
 
 use App\Domain\Provider\Models\CompanyProvider;

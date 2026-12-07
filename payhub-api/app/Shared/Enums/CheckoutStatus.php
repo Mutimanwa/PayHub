@@ -3,6 +3,7 @@
 /**
  * Statuts possibles pour une session de checkout
  */
+
 namespace App\Shared\Enums;
 
 enum CheckoutStatus: string
@@ -19,7 +20,7 @@ enum CheckoutStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::CREATED => 'Créée',
             self::PENDING => 'En attente',
             self::PROCESSING => 'En traitement',

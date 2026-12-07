@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Identity\Models\User;
+use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\AuditAction;
 use App\Shared\Enums\AuditResourceType;
 use Illuminate\Database\Seeder;
@@ -34,15 +36,18 @@ class AuditSeeder extends Seeder
             AuditResourceType::PROVIDER->value,
         ];
 
+        $companyIds = Company::pluck('id')->all();
+        $userIds = User::pluck('id')->all();
+
         for ($i = 1; $i <= 50; $i++) {
             AuditLog::create([
-                'company_id' => rand(1, 6),
-                'user_id' => rand(1, 15),
+                'company_id' => $companyIds ? $companyIds[array_rand($companyIds)] : null,
+                'user_id' => $userIds ? $userIds[array_rand($userIds)] : null,
                 'action' => $actions[array_rand($actions)],
                 'resource_type' => $resourceTypes[array_rand($resourceTypes)],
                 'resource_id' => rand(1, 50),
-                'ip_address' => '192.168.1.' . rand(1, 255),
-                'user_agent' => 'Seeder Agent ' . rand(1, 10),
+                'ip_address' => '192.168.1.'.rand(1, 255),
+                'user_agent' => 'Seeder Agent '.rand(1, 10),
                 'payload' => ['key' => 'value', 'timestamp' => now()->toIso8601String()],
                 'created_at' => now()->subHours(rand(1, 168)),
             ]);

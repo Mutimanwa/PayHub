@@ -4,10 +4,10 @@
  * Repository pour les utilisateurs
  * Gère l'accès aux données des utilisateurs
  */
+
 namespace App\Domain\Identity\Repositories;
 
 use App\Domain\Identity\Models\User;
-use App\Shared\Enums\UserStatus;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class UserRepository
@@ -77,7 +77,7 @@ class UserRepository
     {
         $user->fill($data);
         $user->save();
-        
+
         return $user;
     }
 
@@ -104,11 +104,11 @@ class UserRepository
     public function emailExists(string $email, ?int $excludeUserId = null): bool
     {
         $query = User::where('email', $email);
-        
+
         if ($excludeUserId) {
             $query->where('id', '!=', $excludeUserId);
         }
-        
+
         return $query->exists();
     }
 

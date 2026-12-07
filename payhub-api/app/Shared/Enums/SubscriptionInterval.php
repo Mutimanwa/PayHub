@@ -3,6 +3,7 @@
 /**
  * Intervalles de facturation pour les abonnements
  */
+
 namespace App\Shared\Enums;
 
 enum SubscriptionInterval: string
@@ -18,7 +19,7 @@ enum SubscriptionInterval: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::DAILY => 'Journalier',
             self::WEEKLY => 'Hebdomadaire',
             self::MONTHLY => 'Mensuel',
@@ -32,7 +33,7 @@ enum SubscriptionInterval: string
      */
     public function days(): int
     {
-        return match($this) {
+        return match ($this) {
             self::DAILY => 1,
             self::WEEKLY => 7,
             self::MONTHLY => 30,
@@ -46,7 +47,7 @@ enum SubscriptionInterval: string
      */
     public function months(): int
     {
-        return match($this) {
+        return match ($this) {
             self::DAILY => 0,
             self::WEEKLY => 0,
             self::MONTHLY => 1,

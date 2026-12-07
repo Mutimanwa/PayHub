@@ -3,11 +3,16 @@
 /**
  * Resource pour les applications développeur
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Developer\Models\DeveloperApp;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin DeveloperApp
+ */
 class DeveloperAppResource extends JsonResource
 {
     public function toArray(Request $request): array

@@ -3,6 +3,7 @@
 /**
  * Statuts possibles pour un portefeuille
  */
+
 namespace App\Shared\Enums;
 
 enum WalletStatus: string
@@ -16,7 +17,7 @@ enum WalletStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::ACTIVE => 'Actif',
             self::FROZEN => 'Gelé',
             self::CLOSED => 'Fermé',

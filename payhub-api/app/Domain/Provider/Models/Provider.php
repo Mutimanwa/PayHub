@@ -4,19 +4,21 @@
  * Modèle représentant un fournisseur de paiement
  * Exemple: Orange Money, Stripe, PayPal, etc.
  */
+
 namespace App\Domain\Provider\Models;
 
-use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\ProviderStatus;
 use App\Shared\Enums\ProviderType;
+use Database\Factories\ProviderFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Provider extends Model
 {
-    use SoftDeletes;
+    use HasFactory, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -58,6 +60,8 @@ class Provider extends Model
 
     /**
      * Relation : Un fournisseur a plusieurs méthodes
+     *
+     * @return HasMany<ProviderMethod, $this>
      */
     public function methods(): HasMany
     {
@@ -66,6 +70,8 @@ class Provider extends Model
 
     /**
      * Relation : Un fournisseur a plusieurs configurations d'entreprise
+     *
+     * @return HasMany<CompanyProvider, $this>
      */
     public function companyProviders(): HasMany
     {
@@ -74,6 +80,8 @@ class Provider extends Model
 
     /**
      * Relation : Un fournisseur a plusieurs paiements
+     *
+     * @return HasMany<Payment, $this>
      */
     public function payments(): HasMany
     {
@@ -82,6 +90,8 @@ class Provider extends Model
 
     /**
      * Relation : Un fournisseur a plusieurs logs
+     *
+     * @return HasMany<ProviderLog, $this>
      */
     public function logs(): HasMany
     {
@@ -155,7 +165,7 @@ class Provider extends Model
     /**
      * Scope : Filtrer par support de remboursement
      */
-    public function scopeSupportsRefund($query, bool $supports = true)
+    public function scopeRefundable($query, bool $supports = true)
     {
         return $query->where('supports_refund', $supports);
     }
@@ -163,7 +173,7 @@ class Provider extends Model
     /**
      * Scope : Filtrer par support de webhook
      */
-    public function scopeSupportsWebhook($query, bool $supports = true)
+    public function scopeWebhookEnabled($query, bool $supports = true)
     {
         return $query->where('supports_webhook', $supports);
     }
@@ -175,5 +185,13 @@ class Provider extends Model
     {
         return $query->where('name', 'LIKE', "%{$search}%")
             ->orWhere('slug', 'LIKE', "%{$search}%");
+    }
+
+    /**
+     * Résout la factory associée (modèles hors App\Models).
+     */
+    protected static function newFactory(): ProviderFactory
+    {
+        return ProviderFactory::new();
     }
 }

@@ -3,6 +3,7 @@
 /**
  * Méthodes de retrait disponibles
  */
+
 namespace App\Shared\Enums;
 
 enum PayoutMethod: string
@@ -16,7 +17,7 @@ enum PayoutMethod: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::BANK => 'Virement bancaire',
             self::MOBILE_MONEY => 'Mobile Money',
             self::WALLET => 'Portefeuille électronique',

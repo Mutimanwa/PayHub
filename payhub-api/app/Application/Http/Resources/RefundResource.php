@@ -3,11 +3,17 @@
 /**
  * Resource pour les remboursements
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Refund\Models\Refund;
+use App\Shared\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin Refund
+ */
 class RefundResource extends JsonResource
 {
     public function toArray(Request $request): array
@@ -16,7 +22,9 @@ class RefundResource extends JsonResource
             'id' => $this->id,
             'uuid' => $this->uuid,
             'reference' => $this->reference,
-            'amount' => (float) $this->amount,
+            'amount' => (int) $this->amount,
+            'currency' => $this->effectiveCurrency(),
+            'amount_formatted' => Money::ofMinor((int) $this->amount, $this->effectiveCurrency())->format(),
             'reason' => $this->reason,
             'status' => $this->status,
             'status_label' => $this->status_label,
@@ -27,7 +35,7 @@ class RefundResource extends JsonResource
                 return [
                     'id' => $this->payment->id,
                     'reference' => $this->payment->reference,
-                    'amount' => $this->payment->amount,
+                    'amount' => (int) $this->payment->amount,
                     'currency' => $this->payment->currency,
                 ];
             }),

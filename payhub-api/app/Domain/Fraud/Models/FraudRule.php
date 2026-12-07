@@ -4,17 +4,21 @@
  * Modèle représentant une règle de détection de fraude
  * Définit les conditions et actions à prendre
  */
+
 namespace App\Domain\Fraud\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\FraudRuleAction;
 use App\Shared\Enums\FraudRuleConditionType;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FraudRule extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -41,6 +45,8 @@ class FraudRule extends Model
 
     /**
      * Relation : La règle appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -49,6 +55,8 @@ class FraudRule extends Model
 
     /**
      * Relation : La règle a plusieurs alertes
+     *
+     * @return HasMany<FraudAlert, $this>
      */
     public function alerts(): HasMany
     {
@@ -107,7 +115,12 @@ class FraudRule extends Model
 
         switch ($this->condition_type->value) {
             case FraudRuleConditionType::AMOUNT_THRESHOLD->value:
-                return ($data['amount'] ?? 0) > ($threshold ?? 0);
+                $ruleCurrency = isset($conditionValue['currency']) ? strtoupper((string) $conditionValue['currency']) : null;
+                if ($ruleCurrency !== null && $ruleCurrency !== ($data['currency'] ?? null)) {
+                    return false;
+                }
+
+                return (int) ($data['amount'] ?? 0) > (int) ($threshold ?? 0);
 
             case FraudRuleConditionType::IP_BLACKLIST->value:
                 return in_array($data['ip'] ?? '', $values);

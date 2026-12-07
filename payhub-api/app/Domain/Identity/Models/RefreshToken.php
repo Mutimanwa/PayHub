@@ -4,6 +4,7 @@
  * Modèle représentant un token de rafraîchissement
  * Permet de renouveler un token d'authentification sans re-connexion
  */
+
 namespace App\Domain\Identity\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +33,7 @@ class RefreshToken extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
+        'created_at' => 'datetime',
         'expires_at' => 'datetime',
         'revoked' => 'boolean',
     ];
@@ -43,6 +45,8 @@ class RefreshToken extends Model
 
     /**
      * Relation : Un token appartient à un utilisateur
+     *
+     * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
@@ -54,7 +58,7 @@ class RefreshToken extends Model
      */
     public function isValid(): bool
     {
-        return !$this->revoked && $this->expires_at->isFuture();
+        return ! $this->revoked && $this->expires_at->isFuture();
     }
 
     /**

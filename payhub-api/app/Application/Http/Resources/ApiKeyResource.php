@@ -3,11 +3,16 @@
 /**
  * Resource pour la clé API
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Identity\Models\ApiKey;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin ApiKey
+ */
 class ApiKeyResource extends JsonResource
 {
     public function toArray(Request $request): array

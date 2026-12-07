@@ -3,11 +3,17 @@
 /**
  * Resource pour les factures d'abonnement
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Subscription\Models\SubscriptionInvoice;
+use App\Shared\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin SubscriptionInvoice
+ */
 class SubscriptionInvoiceResource extends JsonResource
 {
     public function toArray(Request $request): array
@@ -15,8 +21,9 @@ class SubscriptionInvoiceResource extends JsonResource
         return [
             'id' => $this->id,
             'invoice_number' => $this->invoice_number,
-            'amount' => (float) $this->amount,
+            'amount' => (int) $this->amount,
             'currency' => $this->currency,
+            'amount_formatted' => Money::ofMinor((int) $this->amount, (string) $this->currency)->format(),
             'status' => $this->status,
             'status_label' => $this->status_label,
             'is_paid' => $this->isPaid(),

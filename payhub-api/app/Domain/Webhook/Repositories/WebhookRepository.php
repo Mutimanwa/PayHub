@@ -3,6 +3,7 @@
 /**
  * Repository pour les webhooks
  */
+
 namespace App\Domain\Webhook\Repositories;
 
 use App\Domain\Webhook\Models\MerchantWebhookDelivery;
@@ -45,12 +46,28 @@ class WebhookRepository
     /**
      * Récupère les endpoints actifs pour un événement
      */
-    public function getActiveEndpointsForEvent(int $companyId, string $event): Collection
+    public function getActiveEndpointsForEvent(int $companyId, string $event, ?string $environment = null): Collection
     {
-        return MerchantWebhookEndpoint::where('company_id', $companyId)
+        return MerchantWebhookEndpoint::withoutTenancy()
+            ->where('company_id', $companyId)
             ->active()
-            ->forEvent($event)
-            ->get();
+            ->get()
+            ->filter(static function (MerchantWebhookEndpoint $endpoint) use ($event, $environment): bool {
+                if (! $endpoint->supportsEvent($event)) {
+                    return false;
+                }
+
+                if ($environment === null || empty($endpoint->environment)) {
+                    return true;
+                }
+
+                $endpointEnv = $endpoint->environment instanceof \BackedEnum
+                    ? (string) $endpoint->environment->value
+                    : (string) $endpoint->environment;
+
+                return $endpointEnv === $environment;
+            })
+            ->values();
     }
 
     /**

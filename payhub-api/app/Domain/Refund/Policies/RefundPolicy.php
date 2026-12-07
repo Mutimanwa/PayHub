@@ -11,6 +11,11 @@ class RefundPolicy
 {
     use HandlesAuthorization;
 
+    public function before(User $user, string $ability): ?bool
+    {
+        return $user->isPlatformAdmin() ? true : null;
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->hasPermission(PermissionEnum::VIEW_PAYMENTS->value);
@@ -18,11 +23,8 @@ class RefundPolicy
 
     public function view(User $user, Refund $refund): bool
     {
-        if ($user->role?->name === 'super_admin') {
-            return true;
-        }
 
-        if ($user->company_id === $refund->payment->company_id) {
+        if ($user->belongsToCompany($refund->payment->company_id)) {
             return $user->hasPermission(PermissionEnum::VIEW_PAYMENTS->value);
         }
 
@@ -31,7 +33,7 @@ class RefundPolicy
 
     public function create(User $user, Refund $refund): bool
     {
-        if ($user->company_id !== $refund->payment->company_id) {
+        if (! $user->belongsToCompany($refund->payment->company_id)) {
             return false;
         }
 
@@ -40,7 +42,7 @@ class RefundPolicy
 
     public function process(User $user, Refund $refund): bool
     {
-        if ($user->company_id !== $refund->payment->company_id) {
+        if (! $user->belongsToCompany($refund->payment->company_id)) {
             return false;
         }
 
@@ -49,7 +51,7 @@ class RefundPolicy
 
     public function cancel(User $user, Refund $refund): bool
     {
-        if ($user->company_id !== $refund->payment->company_id) {
+        if (! $user->belongsToCompany($refund->payment->company_id)) {
             return false;
         }
 

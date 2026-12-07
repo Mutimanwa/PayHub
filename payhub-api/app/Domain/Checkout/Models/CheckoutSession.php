@@ -4,16 +4,20 @@
  * Modèle représentant une session de paiement (checkout)
  * Permet de créer des liens de paiement sécurisés
  */
+
 namespace App\Domain\Checkout\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\CheckoutStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CheckoutSession extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -37,7 +41,7 @@ class CheckoutSession extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
         'status' => CheckoutStatus::class,
         'expires_at' => 'datetime',
         'metadata' => 'array',
@@ -52,6 +56,8 @@ class CheckoutSession extends Model
 
     /**
      * Relation : La session appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -60,6 +66,8 @@ class CheckoutSession extends Model
 
     /**
      * Relation : La session est liée à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {
@@ -79,7 +87,7 @@ class CheckoutSession extends Model
      */
     public function isValid(): bool
     {
-        return $this->status->canBeProcessed() 
+        return $this->status->canBeProcessed()
             && ($this->expires_at === null || $this->expires_at->isFuture());
     }
 
@@ -120,7 +128,7 @@ class CheckoutSession extends Model
      */
     public function getCheckoutUrl(): string
     {
-        return config('app.url') . '/checkout/' . $this->token;
+        return config('app.url').'/checkout/'.$this->token;
     }
 
     /**

@@ -3,6 +3,7 @@
 /**
  * Repository pour les intentions de paiement
  */
+
 namespace App\Domain\PaymentIntent\Repositories;
 
 use App\Domain\PaymentIntent\Models\PaymentIntent;

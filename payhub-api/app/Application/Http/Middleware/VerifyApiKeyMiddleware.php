@@ -1,16 +1,17 @@
 <?php
 
 /**
- * Middleware pour vérifier les clés API
- * Supporte l'authentification par clé publique
+ * Middleware de validation des clés API marchands (X-PUBLIC-KEY / X-SECRET-KEY).
+ * Si aucun en-tête de clé n'est fourni, laisse Sanctum gérer le Bearer token.
  */
+
 namespace App\Application\Http\Middleware;
 
-use App\Domain\Identity\Models\ApiKey;
 use App\Domain\Identity\Services\ApiKeyService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 
 class VerifyApiKeyMiddleware
 {
@@ -18,92 +19,60 @@ class VerifyApiKeyMiddleware
         private readonly ApiKeyService $apiKeyService
     ) {}
 
-    /**
-     * Handle an incoming request.
-     */
     public function handle(Request $request, Closure $next): mixed
     {
-        // Vérifier si l'utilisateur est déjà authentifié via Sanctum
-        if ($request->user()) {
+        // Routes publiques (webhooks PSP, checkout hébergé, login/register, docs) :
+        // ne jamais activer le guard `api-key` (ApiKey n'est pas Authenticatable) et
+        // réinitialiser un guard éventuellement persisté par une requête précédente
+        // (Octane / worker longue durée / tests), sinon ThrottleRequests lève une 500
+        // sur ApiKey::getAuthIdentifier().
+        $routeMiddleware = $request->route()?->gatherMiddleware() ?? [];
+        $requiresAuth = array_filter(
+            $routeMiddleware,
+            static fn (mixed $m): bool => is_string($m) && (str_starts_with($m, 'auth:') || $m === 'auth'),
+        ) !== [];
+
+        if (! $requiresAuth) {
+            Auth::shouldUse((string) config('auth.defaults.guard', 'web'));
+            // Sur une route publique, $request->user() est toujours null (aucune fuite du guard api-key).
+            $request->setUserResolver(static fn (): null => null);
+
             return $next($request);
         }
 
-        // Récupérer la clé publique
-        $publicKey = $request->header('X-PUBLIC-KEY');
-
-        if (!$publicKey) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Clé API publique requise (X-PUBLIC-KEY)',
-            ], Response::HTTP_UNAUTHORIZED);
+        if ($request->bearerToken()) {
+            return $next($request);
         }
 
-        // Récupérer la clé secrète
+        $publicKey = $request->header('X-PUBLIC-KEY');
         $secretKey = $request->header('X-SECRET-KEY');
 
-        if (!$secretKey) {
+        if (! $publicKey && ! $secretKey) {
+            return $next($request);
+        }
+
+        if (! $publicKey || ! $secretKey) {
             return response()->json([
                 'success' => false,
-                'message' => 'Clé API secrète requise (X-SECRET-KEY)',
+                'message' => ! $publicKey
+                    ? 'Clé API publique requise (X-PUBLIC-KEY)'
+                    : 'Clé API secrète requise (X-SECRET-KEY)',
             ], Response::HTTP_UNAUTHORIZED);
         }
 
-        // Valider les clés
-        $apiKey = $this->apiKeyService->validateApiKey(
-            $publicKey,
-            $secretKey,
-            $request->ip()
-        );
+        $apiKey = $this->apiKeyService->validateApiKey($publicKey, $secretKey, $request->ip());
 
-        if (!$apiKey) {
+        if (! $apiKey) {
             return response()->json([
                 'success' => false,
                 'message' => 'Clé API invalide ou expirée',
             ], Response::HTTP_UNAUTHORIZED);
         }
 
-        // Vérifier les permissions de la clé
-        if (!$this->checkKeyPermissions($request, $apiKey)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'La clé API n\'a pas les permissions nécessaires',
-            ], Response::HTTP_FORBIDDEN);
-        }
-
-        // Attacher l'entreprise à la requête
-        $request->merge(['authenticated_company_id' => $apiKey->company_id]);
+        // Partagé avec le guard 'api-key' pour éviter une seconde vérification bcrypt.
+        $request->attributes->set('payhub_api_key', $apiKey);
+        $request->attributes->set('authenticated_company_id', $apiKey->company_id);
 
         return $next($request);
-    }
-
-    /**
-     * Vérifie les permissions de la clé API
-     */
-    private function checkKeyPermissions(Request $request, ApiKey $apiKey): bool
-    {
-        $permissions = $apiKey->permissions;
-
-        // Si la clé a toutes les permissions
-        if (in_array('*', $permissions ?? [])) {
-            return true;
-        }
-
-        // Récupérer la route actuelle
-        $route = $request->route();
-
-        if (!$route) {
-            return false;
-        }
-
-        $action = $route->getAction();
-
-        // Récupérer le nom de la permission requise
-        $permissionName = $action['permission'] ?? null;
-
-        if (!$permissionName) {
-            return true; // Aucune permission requise
-        }
-
-        return in_array($permissionName, $permissions ?? []);
     }
 }

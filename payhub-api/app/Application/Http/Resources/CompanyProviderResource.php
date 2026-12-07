@@ -3,11 +3,16 @@
 /**
  * Resource pour la configuration fournisseur d'entreprise
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Provider\Models\CompanyProvider;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin CompanyProvider
+ */
 class CompanyProviderResource extends JsonResource
 {
     public function toArray(Request $request): array

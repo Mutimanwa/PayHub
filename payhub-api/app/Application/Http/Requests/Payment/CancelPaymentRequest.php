@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour l'annulation d'un paiement
  */
+
 namespace App\Application\Http\Requests\Payment;
 
 use Illuminate\Foundation\Http\FormRequest;

@@ -3,6 +3,7 @@
 /**
  * Resource pour l'authentification
  */
+
 namespace App\Application\Http\Resources;
 
 use Illuminate\Http\Request;

@@ -3,11 +3,16 @@
 /**
  * Resource pour les journaux d'audit
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Audit\Models\AuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin AuditLog
+ */
 class AuditLogResource extends JsonResource
 {
     public function toArray(Request $request): array

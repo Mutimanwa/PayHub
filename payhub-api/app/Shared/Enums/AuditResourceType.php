@@ -3,6 +3,7 @@
 /**
  * Types de ressources auditables
  */
+
 namespace App\Shared\Enums;
 
 enum AuditResourceType: string
@@ -24,7 +25,7 @@ enum AuditResourceType: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::USER => 'Utilisateur',
             self::COMPANY => 'Entreprise',
             self::API_KEY => 'Clé API',
