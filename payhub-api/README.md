@@ -40,7 +40,8 @@ Alias Composer : `composer lint` (`pint --test`), `composer analyse` (`phpstan a
    - jamais `DATE_FORMAT`/`HOUR` codés en dur : utiliser `App\Shared\Support\SqlExpression::{yearMonth, hour}` ;
    - jamais de doubles guillemets pour des littéraux de chaîne SQL : utiliser des bindings `?` ;
    - `ONLY_FULL_GROUP_BY` (MySQL 8) : ne sélectionner que les colonnes groupées et les agrégats ;
-   - ne jamais réutiliser un même `Eloquent\Builder` pour plusieurs agrégats contradictoires sans `(clone $query)`.
+   - ne jamais réutiliser un même `Eloquent\Builder` pour plusieurs agrégats contradictoires sans `(clone $query)` ;
+   - **ne jamais décider d'une action métier sur le nombre de lignes renvoyé par un `UPDATE`** : MySQL compte les lignes *modifiées* (une écriture idempotente renvoie `0`), SQLite les lignes *trouvées*. Les revendications d'état se font par un CAS explicite (`WHERE status IN (…)`, puis vérification en lecture) et laissent l'idempotence au consommateur.
 5. **Dates** : `App\Shared\Support\DateRange::timestamps()` pour les colonnes `DATETIME` (inclut toute la journée de fin quand la borne est `YYYY-MM-DD`), `DateRange::dates()` pour les colonnes `DATE`.
 6. **Configuration** : aucun appel `env()` hors de `config/` (incompatible avec `config:cache`). Les réglages PayHub et des seeders vivent dans `config/payhub.php`.
 7. **Audit** : `audit_logs` est **append-only** — aucune commande de purge applicative ne doit le supprimer.
