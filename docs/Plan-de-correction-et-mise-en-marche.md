@@ -314,6 +314,8 @@ Test Feature de bout en bout (`PaymentEndToEndTest`) vert et reproductible :
 - Sur une machine vierge avec Docker : `cp .env.example .env && docker compose up -d --build && docker compose exec app php artisan migrate --seed && docker compose exec app php artisan payhub:demo` produit un paiement `success` et un solde wallet cohérent.
 - `/api/documentation` affiche tous les endpoints du MVP avec exemples de requêtes/réponses.
 
+> 📄 Récapitulatif détaillé du jalon : [`Jalon-M4-recapitulatif.md`](Jalon-M4-recapitulatif.md). CI verte : run [`48045763333`](https://github.com/Mutimanwa/PayHub/actions/runs/48045763333).
+
 ---
 
 ### M5 — Mise en staging, production & exploitation (5 jh)
