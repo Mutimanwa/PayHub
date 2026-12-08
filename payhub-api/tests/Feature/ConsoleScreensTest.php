@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -17,9 +18,38 @@ use Tests\TestCase;
 class ConsoleScreensTest extends TestCase
 {
     /**
+     * Écrans authentifiés : rendus derrière le shell Alpine (magasin `consoleStore`).
+     *
      * @return array<string, array{0: string}>
      */
     public static function screenProvider(): array
+    {
+        return [
+            'tableau de bord' => ['/console'],
+            'paiements' => ['/console/paiements'],
+            'détail paiement' => ['/console/paiements/1'],
+            'remboursements' => ['/console/remboursements'],
+            'portefeuille' => ['/console/portefeuille'],
+            'grand livre' => ['/console/grand-livre'],
+            'clés API' => ['/console/cles-api'],
+            'webhooks' => ['/console/webhooks'],
+            'fournisseurs' => ['/console/fournisseurs'],
+            'équipe' => ['/console/equipe'],
+            'paramètres' => ['/console/parametres'],
+            'notifications' => ['/console/notifications'],
+            'abonnements' => ['/console/abonnements'],
+            'rapports' => ['/console/rapports'],
+            'audit' => ['/console/audit'],
+            'profil' => ['/console/profil'],
+        ];
+    }
+
+    /**
+     * Écrans publics d'authentification (layout `console.layouts.base`, sans shell).
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function authScreenProvider(): array
     {
         return [
             'connexion' => ['/console/login'],
@@ -28,7 +58,7 @@ class ConsoleScreensTest extends TestCase
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('screenProvider')]
+    #[DataProvider('screenProvider')]
     public function test_console_screens_render_without_server_data(string $path): void
     {
         $this->withoutVite();
@@ -43,6 +73,30 @@ class ConsoleScreensTest extends TestCase
         $response->assertDontSee('sk_live_', false);
         $response->assertDontSee('access_token', false);
         $response->assertDontSee('refresh_token', false);
+
+        // Le shell Alpine de la console est présent sur chaque écran authentifié.
+        $this->assertStringContainsString('x-data="consoleStore(', (string) $response->getContent());
+
+        // Le middleware `console.shell` durcit chaque réponse.
+        $response->assertHeader('X-Frame-Options', 'DENY');
+    }
+
+    #[DataProvider('authScreenProvider')]
+    public function test_auth_screens_render_with_their_own_form_component(string $path): void
+    {
+        $this->withoutVite();
+
+        $response = $this->get($path);
+
+        $response->assertOk();
+        $response->assertSee('window.__PAYHUB__', false);
+
+        // Pas de shell authentifié : l'écran porte son propre composant de formulaire.
+        $this->assertStringNotContainsString('x-data="consoleStore(', (string) $response->getContent());
+        $this->assertMatchesRegularExpression('/x-data="[a-zA-Z]+\(\)"/', (string) $response->getContent());
+
+        $response->assertDontSee('sk_live_', false);
+        $response->assertDontSee('access_token', false);
     }
 
     public function test_login_screen_posts_to_the_api_and_keeps_tokens_off_the_dom(): void

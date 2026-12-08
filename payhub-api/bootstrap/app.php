@@ -9,6 +9,7 @@ use App\Application\Http\Middleware\RateLimitMiddleware;
 use App\Application\Http\Middleware\ResolveTenant;
 use App\Application\Http\Middleware\VerifyApiKeyMiddleware;
 use App\Application\Http\Middleware\VerifyWebhookSignatureMiddleware;
+use App\Application\Providers\ConsoleServiceProvider;
 use App\Core\Exceptions\InvalidWebhookSignatureException;
 use App\Core\Exceptions\PaymentProviderException;
 use App\Domain\Payment\Exceptions\PaymentAmountMismatchException;
@@ -39,7 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
         __DIR__.'/../app/Application/Console/Commands',
     ])
     ->withProviders([
-        App\Application\Providers\ConsoleServiceProvider::class,
+        ConsoleServiceProvider::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(prepend: [
