@@ -2,7 +2,7 @@
 
 PayHub est une API REST **multi-tenant** qui permet à des entreprises (marchands, plateformes SaaS) d'accepter des paiements via plusieurs prestataires de paiement (Mobile Money — Lumicash, Ecocash, Orange Money, M-Pesa, MTN — et PSP internationaux comme Stripe) derrière **une seule API**, avec clés d'API par environnement, webhooks, portefeuille marchand, remboursements, frais et piste d'audit.
 
-> **État du projet** : **M0 (socle & CI)**, **M1 (sécurité, RBAC & isolation multi-tenant)**, **M2 (montants entiers, wallet atomique, ledger en partie double & idempotence)** et **M3 (moteur de paiement de bout en bout, drivers PSP, webhooks entrants/sortants, remboursements PSP & tâches planifiées)** sont **livrés et vérifiés** (**172 tests / 1 459 assertions**, Pint + PHPStan niv. 5 à 0 erreur, couverture ≥ 80 % sur `Domain/{Payment,Wallet,Ledger,Identity}`). Les prochains jalons sont **M4** (OpenAPI complet, kit Postman & DX) et **M5** (staging → production & exploitation), selon [`docs/Plan-de-correction-et-mise-en-marche.md`](docs/Plan-de-correction-et-mise-en-marche.md). **Ne pas brancher de fonds réels en production avant la clôture de M5.**
+> **État du projet** : **M0 (socle & CI)**, **M1 (sécurité, RBAC & isolation multi-tenant)**, **M2 (montants entiers, wallet atomique, ledger en partie double & idempotence)**, **M3 (moteur de paiement de bout en bout, drivers PSP, webhooks entrants/sortants, remboursements PSP & tâches planifiées)** et **M4 (OpenAPI complet, kit Postman, Makefile & démonstration sandbox)** sont **livrés et vérifiés** (**179 tests / 1 509 assertions**, Pint + PHPStan niv. 5 à 0 erreur, couverture ≥ 80 % sur `Domain/{Payment,Wallet,Ledger,Identity}`, 75 opérations documentées et vérifiées par contrat). Prochain jalon : **M5** (staging → production & exploitation), selon [`docs/Plan-de-correction-et-mise-en-marche.md`](docs/Plan-de-correction-et-mise-en-marche.md). **Ne pas brancher de fonds réels en production avant la clôture de M5.**
 
 ---
 
@@ -18,6 +18,7 @@ PayHub est une API REST **multi-tenant** qui permet à des entreprises (marchand
 - [Authentification & multi-tenancy](#authentification--multi-tenancy)
 - [Montants, wallet, ledger & idempotence (M2)](#montants-wallet-ledger--idempotence-m2)
 - [Moteur de paiement & intégrations PSP (M3)](#moteur-de-paiement--intégrations-psp-m3)
+- [Documentation OpenAPI, DX & démonstration (M4)](#documentation-openapi-dx--démonstration-m4)
 - [Qualité, tests et CI](#qualité-tests-et-ci)
 - [Commandes utiles](#commandes-utiles)
 - [Initialisation (seeders) & sécurité](#initialisation-seeders--sécurité)
@@ -288,6 +289,63 @@ Toutes les tâches utilisent `withoutOverlapping()` + `onOneServer()`.
 
 ---
 
+## Documentation OpenAPI, DX & démonstration (M4)
+
+### Contrat OpenAPI vérifié
+
+- Spécification générée depuis les annotations PHP 8 (`#[OA\…]`) et publiée dans `payhub-api/storage/api-docs/api-docs.json` : **75 chemins / 98 opérations**.
+- `payhub-api/app/Application/Http/OpenApi/MvpEndpoints.php` documente les 75 opérations du MVP (authentification, clés API, paiements, remboursements, portefeuille, grand livre, webhooks, fournisseurs & frais, entreprises).
+- `OpenApiContractTest` (4 tests) garantit **bidirectionnellement** le contrat :
+  1. aucune opération documentée ne pointe vers une route inexistante ;
+  2. chaque route du MVP est documentée ;
+  3. toutes les références `#/components/…` sont résolues et les schémas de sécurité (`bearerAuth`, `apiKeyAuth`, `apiSecretAuth`) présents ;
+  4. le kit Postman versionné est exactement la sortie du générateur.
+- La CI régénère la documentation, exige ≥ 75 chemins et échoue si `php scripts/postman-collection.php --check` détecte une désynchronisation.
+- Documentation interactive en local : `php artisan serve` puis `/api/documentation` (`L5_SWAGGER_GENERATE_ALWAYS=false` en production).
+
+### Kit d'essai Postman
+
+`docs/postman/` contient une collection et deux environnements **générés** (donc toujours alignés sur l'API) :
+
+| Fichier | Contenu |
+|---|---|
+| `payhub-api.postman_collection.json` | 98 requêtes réparties en 9 dossiers ; en-têtes d'authentification et `Idempotency-Key` pré-renseignés |
+| `payhub-local.postman_environment.json` | `base_url=http://localhost:8000`, `access_token`, `company_id`, `public_key`, `secret_key` |
+| `payhub-staging.postman_environment.json` | `base_url` de staging |
+
+Régénération : `php artisan l5-swagger:generate && php scripts/postman-collection.php`.
+
+### Démarrage en moins de 10 minutes
+
+```bash
+cd payhub-api
+make setup     # dépendances, .env, APP_KEY, SQLite + migrations + seeders
+make demo      # entreprise, clés pk_test_/sk_test_, paiement, webhook signé, wallet crédité
+make serve     # http://localhost:8000/api/v1 (+ /api/documentation)
+```
+
+Ou en Docker (API + worker + scheduler + MySQL 8 + Redis) : `make up`, journaux avec `make logs`.
+
+| Cible `make` | Rôle |
+|---|---|
+| `setup` / `migrate` / `seed` | Installation reproductible, migrations, référentiels |
+| `serve` | Serveur de développement (`0.0.0.0:8000`) |
+| `test` / `test-filter ARGS=…` | Suite PHPUnit hors-ligne (SQLite `:memory:`) |
+| `lint` / `stan` / `check` | Pint, PHPStan niveau 5, puis suite complète |
+| `openapi` | Régénère `storage/api-docs/api-docs.json` |
+| `demo` | Démonstration sandbox de bout en bout |
+| `up` / `down` / `logs` | Stack Docker Compose |
+
+### Démonstration sandbox (`php artisan payhub:demo`)
+
+Enchaîne sans réseau : entreprise de démonstration → clés `pk_test_`/`sk_test_` affichées une seule fois → paiement (10 000 BIF par défaut) → webhook PSP signé (HMAC ±300 s) → crédit du wallet **net de frais** (9 750 BIF, frais 250).
+
+- refusée hors `local`/`testing` sans `--force` ;
+- active le PSP `fake` s'il est livré inactif ;
+- traitement synchrone pour montrer immédiatement le crédit (`queue.default=sync`).
+
+---
+
 ## Qualité, tests et CI
 
 ```bash
@@ -304,18 +362,18 @@ vendor/bin/phpstan analyse --memory-limit=1G   # ou : composer analyse
 php artisan test
 ```
 
-**État vérifié à la fin de M3** :
+**État vérifié à la fin de M4** :
 - `composer validate --strict` : valide (`composer.lock` régénéré sans Spatie, avec Larastan) ;
 - `php artisan route:list --path=api/v1` : **189 routes**, aucune exception au boot ;
 - `php artisan migrate:fresh --seed --force` (SQLite) : **OK** ; les 49 modèles de domaine pointent tous vers une table existante (vérifié par test automatisé) ;
 - `vendor/bin/pint --test` : **OK** ;
 - `vendor/bin/phpstan analyse` (niveau 5) : **0 erreur, 0 classe/méthode inconnue, aucune baseline** ;
-- `php artisan test` : **172 tests / 1 459 assertions, 2 skips attendus** (authentification & onboarding M1, isolation multi-tenant, guard `api-key`, signatures webhooks entrantes, moteur de paiement & idempotence, `Money`/frais BIF & USD, concurrence wallet & contraintes `CHECK`, équilibre/rollback du ledger, cycle complet remboursements & payouts, **parcours E2E paiement → webhook PSP → wallet/ledger → webhook marchand → remboursements**, **drivers PSP et sécurité des secrets**, **commandes planifiées, jobs et files de webhook**, seeders, intégrité du schéma, reporting, checkout, intents, fraude, notifications, dashboard admin) ; les 2 skips sont le test d'intégration Stripe (`@group external`, sans credentials) et la course native 8 processus (indisponible sous PHP-WASM, exécutée sur les runners CI).
+- `php artisan test` : **179 tests / 1 509 assertions, 2 skips attendus** (authentification & onboarding M1, isolation multi-tenant, guard `api-key`, signatures webhooks entrantes, moteur de paiement & idempotence, `Money`/frais BIF & USD, concurrence wallet & contraintes `CHECK`, équilibre/rollback du ledger, cycle complet remboursements & payouts, **parcours E2E paiement → webhook PSP → wallet/ledger → webhook marchand → remboursements**, **drivers PSP et sécurité des secrets**, **commandes planifiées, jobs et files de webhook**, seeders, intégrité du schéma, reporting, checkout, intents, fraude, notifications, dashboard admin) ; les 2 skips sont le test d'intégration Stripe (`@group external`, sans credentials) et la course native 8 processus (indisponible sous PHP-WASM, exécutée sur les runners CI).
 
 **Couverture mesurée (xdebug, `--coverage-text`)** : `Domain/Payment` **81,17 %**, `Domain/Wallet` **84,43 %**, `Domain/Ledger` **82,32 %**, `Domain/Identity` **80,94 %** — seuil de 80 % atteint sur les quatre domaines critiques.
 
 La CI GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) exécute sur chaque push/PR :
-1. **Qualité & SQLite** : `composer validate --strict` → `pint --test` → `phpstan analyse` → `migrate:fresh --seed` + vérification des routes → `php artisan test` ;
+1. **Qualité & SQLite** : `composer validate --strict` → `pint --test` → `phpstan analyse` → `migrate:fresh --seed` + vérification des routes → **régénération OpenAPI (≥ 75 chemins) + kit Postman à jour** → `php artisan test` ;
 2. **MySQL 8.0** : service `mysql:8.0` (`ONLY_FULL_GROUP_BY` actif par défaut) → `migrate:fresh --seed --force` → `php artisan test`.
 
 ---

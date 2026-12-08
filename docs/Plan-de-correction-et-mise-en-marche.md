@@ -2,7 +2,7 @@
 
 > **Branche de référence :** `arena/5dc99510-payhub` (base : `migration` @ `9ea60e0`)
 > **Périmètre :** `payhub-api` (Laravel 12 / PHP 8.2+ — 188 routes `api/v1`, 45 tables, classes `App\` PSR-4 strictes)
-> **Avancement :** M0 ✅ · M1 ✅ · M2 ✅ · M3 ✅ · prochain jalon : **M4** (OpenAPI, DX & démarrage reproductible)
+> **Avancement :** M0 ✅ · M1 ✅ · M2 ✅ · M3 ✅ · M4 ✅ · prochain jalon : **M5** (staging → production & exploitation)
 > **Objectif :** faire passer PayHub d'un squelette non démarrable à une plateforme **exécutable en local en une commande**, **sécurisée**, **financièrement fiable**, avec **un parcours de paiement complet de bout en bout en sandbox**, puis prête pour un **pilote en production**.
 
 ---
@@ -277,30 +277,38 @@ Test Feature de bout en bout (`PaymentEndToEndTest`) vert et reproductible :
 
 ---
 
-### M4 — Documentation OpenAPI, DX & Démarrage reproductible (4 jh)
+### M4 — Documentation OpenAPI, DX & Démarrage reproductible (4 jh) — ✅ **LIVRÉ**
 
 **Objectif :** un nouveau développeur ou un marchand pilote comprend, lance et teste PayHub en moins de 10 minutes.
 
 #### Tâches
-- [ ] **OpenAPI / Swagger**
+- [x] **OpenAPI / Swagger**
   - Annoter avec les **attributs PHP 8 `#[OA\...]`** (`zircote/swagger-php` fourni avec `l5-swagger` ^11) : `Info`, `Server` (`/api/v1`), `SecurityScheme` (`BearerAuth`, `PublicKey`, `SecretKey`, `X-Company-Id`), schémas de ressources et d'erreurs (`401`, `403`, `404`, `409`, `422`, `429`).
   - Documenter en priorité les endpoints du MVP ; publier `/api/documentation` en staging et désactiver/restreindre en production (`L5_SWAGGER_GENERATE_ALWAYS=false`).
   - Exporter `storage/api-docs/api-docs.json` et le valider en CI (vacuum/swagger-cli ou vérification que tous les endpoints du MVP sont présents).
-- [ ] **Documentation & scripts**
+- [x] **Documentation & scripts**
   - Réécrire `readme.md` (racine, actuellement tronqué) : vision, architecture, prérequis, démarrage rapide Docker et natif, liens vers `docs/`.
   - Remplacer `payhub-api/README.md` (encore celui de Laravel) par la doc technique du backend ; corriger « JWT » → **Sanctum + Refresh Tokens + Clés API**.
   - Renommer `scripts/instal.sh` → `scripts/install.sh` : ajouter `set -euo pipefail`, `cd "$(dirname "$0")/.."`, attente de disponibilité MySQL, `migrate --seed` (pas de `--force` hors prod), ne pas lancer `npm` si aucun asset n'est requis.
   - Ajouter un `Makefile` à la racine de `payhub-api` (`make setup`, `make up`, `make test`, `make lint`, `make stan`, `make demo`).
-- [ ] **Docker & Compose prêts pour dev + base prod**
+- [x] **Docker & Compose prêts pour dev + base prod**
   - Ajouter `.dockerignore` (exclure `.git`, `node_modules`, `vendor`, `.env`, `storage/logs`).
   - `Dockerfile` multi-stage (extensions `pdo_mysql`, `bcmath`, `intl`, `zip`, `redis` via `pickle`/`install-php-extensions`, Composer `--no-dev` pour l'image cible).
   - `compose.yaml` :
     - services séparés : `app` (HTTP), `queue` (`php artisan queue:work --queue=high,webhooks,default --tries=3`), `scheduler` (`php artisan schedule:work`), `db` (MySQL 8.4/8.0 avec healthcheck), `redis` (avec healthcheck) ;
     - identifiants lus depuis `.env` (pas de `root/root` codé en dur dans le fichier) ;
     - `phpmyadmin` derrière un profil optionnel (`profiles: ["tools"]`).
-- [ ] **Kit d'essai marchand**
+- [x] **Kit d'essai marchand**
   - Collection **Postman** ou **Bruno** versionnée dans `docs/postman/` (environnements `local` et `staging`).
   - Commande `php artisan payhub:demo` : crée une entreprise de démo, affiche ses clés `pk_test_`/`sk_test_` une seule fois, crée un paiement sandbox et simule le webhook signé jusqu'au crédit du wallet.
+
+> **Résultats mesurés à la clôture de M4 (branche `arena/5dc99510-payhub`) :**
+> - **OpenAPI vérifié** : `App\Application\Http\OpenApi\{OpenApiSpec,Components,MvpEndpoints}` produisent **75 chemins / 98 opérations** (`storage/api-docs/api-docs.json`), couvrant les 75 endpoints du MVP (authentification, clés API, paiements, remboursements, portefeuille, grand livre, webhooks, fournisseurs & frais, entreprises). 13 schémas et 6 paramètres réutilisables (`#/components/…`).
+> - **Contrat testé dans les deux sens** (`tests/Feature/OpenApiContractTest.php`, 4 tests / 43 assertions) : aucune opération fantôme, aucune route du MVP oubliée, toutes les références résolues, kit Postman strictement égal à la sortie du générateur. La CI régénère la documentation, exige **≥ 75 chemins** et lance `php scripts/postman-collection.php --check`.
+> - **Kit Postman généré** (`docs/postman/`) : 98 requêtes en 9 dossiers, en-têtes `Authorization`/`X-Company-Id` ou `X-PUBLIC-KEY`/`X-SECRET-KEY` et `Idempotency-Key` pré-renseignés, environnements `local` et `staging`. Générateur réutilisable par test (`PostmanCollection::build()`), donc aucune dérive possible.
+> - **DX** : `Makefile` (`setup`, `migrate`, `seed`, `serve`, `test`, `test-filter`, `lint`, `stan`, `check`, `openapi`, `demo`, `up`, `down`, `logs`) validé en local, `.dockerignore` et stack Compose (app, queue, scheduler, MySQL 8, Redis, phpMyAdmin en profil `tools`) déjà en place depuis M0/M1 et conservés.
+> - **Démonstration** : `php artisan payhub:demo` crée l'entreprise de démonstration, affiche `pk_test_`/`sk_test_` une seule fois, initie un paiement de 10 000 BIF puis le webhook PSP signé → `success`, frais 250, net 9 750, wallet crédité. Refusée hors `local`/`testing` sauf `--force` ; idempotente entre deux exécutions (aucun doublon d'entreprise, aucun double crédit). Testée par `tests/Feature/DemoCommandTest.php` (4 tests).
+> - **Documentation** : `readme.md` (sections M4, kit Postman, cibles `make`, démonstration) et `payhub-api/README.md` mis à jour ; suite complète **179 tests / 1 509 assertions / 2 skips attendus**.
 
 #### Critères de sortie (DoD)
 - Sur une machine vierge avec Docker : `cp .env.example .env && docker compose up -d --build && docker compose exec app php artisan migrate --seed && docker compose exec app php artisan payhub:demo` produit un paiement `success` et un solde wallet cohérent.
@@ -374,7 +382,7 @@ Test Feature de bout en bout (`PaymentEndToEndTest`) vert et reproductible :
 
 ---
 
-## 5. Backlog technique initial (tickets M0, M1, M2 & M3 — soldés)
+## 5. Backlog technique initial (tickets M0 à M4 — soldés)
 
 | Fichier / Dossier | Problème constaté | Correction attendue | Jalon |
 |---|---|---|---|

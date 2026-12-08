@@ -15,7 +15,6 @@ use App\Domain\Payment\Services\PaymentEngineService;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use OpenApi\Attributes as OA;
 
 class PaymentController extends Controller
 {
@@ -64,22 +63,6 @@ class PaymentController extends Controller
      * Crée un nouveau paiement dans le tenant courant, ou rejoue le paiement existant
      * si la clé d'idempotence a déjà été utilisée avec la même charge utile normalisée.
      */
-    #[OA\Post(
-        path: '/api/v1/payments',
-        operationId: 'createPayment',
-        summary: 'Créer un paiement (montant entier en unités mineures)',
-        tags: ['Payments'],
-        parameters: [
-            new OA\Parameter(name: 'Idempotency-Key', in: 'header', required: false, schema: new OA\Schema(type: 'string', maxLength: 255), description: 'Même clé + même charge utile → 200 + Idempotent-Replay: true ; charge différente → 409.'),
-        ],
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/CreatePaymentRequest')),
-        responses: [
-            new OA\Response(response: 201, description: 'Paiement créé'),
-            new OA\Response(response: 200, description: 'Rejeu idempotent (en-tête Idempotent-Replay: true)', headers: [new OA\Header(header: 'Idempotent-Replay', schema: new OA\Schema(type: 'string', example: 'true'))]),
-            new OA\Response(response: 409, description: 'Clé d\'idempotence réutilisée avec une autre charge utile'),
-            new OA\Response(response: 422, description: 'Validation échouée (flottant refusé, montant < 1…)'),
-        ]
-    )]
     public function store(CreatePaymentRequest $request): JsonResponse
     {
         $this->authorize('create', Payment::class);

@@ -64,6 +64,15 @@ jobs:
           # Garde-fou anti-régression : 188 routes /api/v1 en M1 (189 en M0, -2 routes 2FA stub +1 invitations).
           test "$(php artisan route:list --path=api/v1 --json | php -r 'echo count(json_decode(stream_get_contents(STDIN), true));')" -ge 180
 
+      - name: Documentation OpenAPI & kit Postman à jour
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: /tmp/payhub-ci.sqlite
+        run: |
+          php artisan l5-swagger:generate
+          test "$(php -r '$d = json_decode(file_get_contents("storage/api-docs/api-docs.json"), true); echo count($d["paths"]);')" -ge 75
+          php scripts/postman-collection.php --check
+
       - name: Exécuter la suite de tests (SQLite en mémoire)
         run: ./scripts/ci-step.sh php artisan test --without-tty
 

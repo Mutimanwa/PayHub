@@ -1,6 +1,6 @@
 # PayHub API (`payhub-api/`)
 
-Application **Laravel 12 / PHP 8.2+** exposant l'API REST `/api/v1` de PayHub (189 routes). Jalons M0–M3 livrés : socle & CI, sécurité multi-tenant, montants entiers + wallet/ledger en partie double, moteur de paiement avec drivers PSP, webhooks entrants/sortants et tâches planifiées.
+Application **Laravel 12 / PHP 8.2+** exposant l'API REST `/api/v1` de PayHub (189 routes). Jalons M0–M4 livrés : socle & CI, sécurité multi-tenant, montants entiers + wallet/ledger en partie double, moteur de paiement avec drivers PSP, webhooks entrants/sortants, tâches planifiées, et documentation OpenAPI (75 opérations) + kit Postman générés et vérifiés en CI.
 
 - Vue d'ensemble, installation (SQLite / MySQL 8 / Docker) et sécurité : [`../readme.md`](../readme.md)
 - Plan de correction et mise en marche (décisions D1–D5, jalons M0–M5) : [`../docs/Plan-de-correction-et-mise-en-marche.md`](../docs/Plan-de-correction-et-mise-en-marche.md)
@@ -27,6 +27,9 @@ vendor/bin/pint --test          # vérifie le formatage (identique à la CI)
 vendor/bin/phpstan analyse --memory-limit=1G   # Larastan niveau 5 — 0 erreur attendue
 php artisan test                # suite PHPUnit 11 (SQLite :memory: par défaut)
 php artisan route:list --path=api/v1    # 189 routes v1 attendues
+php artisan l5-swagger:generate         # régénère storage/api-docs/api-docs.json (75 chemins)
+php scripts/postman-collection.php      # régénère docs/postman/ (--check en CI)
+make demo                               # démonstration sandbox : paiement → webhook → wallet
 ```
 
 Alias Composer : `composer lint` (`pint --test`), `composer analyse` (`phpstan analyse`), `composer test` (`artisan test`), `composer setup` (installation + `.env` + clé + `migrate --seed`).
