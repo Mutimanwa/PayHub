@@ -107,6 +107,19 @@ return [
     |--------------------------------------------------------------------------
     | Centralisés ici pour rester fonctionnels avec `php artisan config:cache`.
     */
+    /*
+    |--------------------------------------------------------------------------
+    | Console marchande (Blade + Alpine)
+    |--------------------------------------------------------------------------
+    | La console consomme l'API publique en Bearer token (jamais de session
+    | stateful). `api_url` est affiché dans l'écran « Clés API » et le SDK.
+    */
+    'frontend' => [
+        'console_enabled' => (bool) env('PAYHUB_CONSOLE_ENABLED', true),
+        'api_url' => env('VITE_API_URL', env('APP_URL', 'http://localhost:8000').'/api/v1'),
+        'support_email' => env('PAYHUB_SUPPORT_EMAIL', 'support@payhub.example'),
+    ],
+
     'seeders' => [
         'seed_demo' => (bool) env('PAYHUB_SEED_DEMO', false),
         'superadmin_email' => env('PAYHUB_SUPERADMIN_EMAIL'),

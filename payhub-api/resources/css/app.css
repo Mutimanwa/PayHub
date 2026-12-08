@@ -6,6 +6,207 @@
 @source '../**/*.js';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Palette de marque PayHub : encre profonde + émeraude (confiance financière). */
+    --color-ink-50: #f4f6fa;
+    --color-ink-100: #e5e9f2;
+    --color-ink-200: #c9d2e3;
+    --color-ink-300: #9daecb;
+    --color-ink-400: #6a80a8;
+    --color-ink-500: #4a5f87;
+    --color-ink-600: #394a6b;
+    --color-ink-700: #2c3a55;
+    --color-ink-800: #1d2739;
+    --color-ink-900: #121a27;
+    --color-ink-950: #0a0f18;
+
+    --color-brand-50: #ecfdf5;
+    --color-brand-100: #d1fae5;
+    --color-brand-200: #a7f3d0;
+    --color-brand-300: #6ee7b7;
+    --color-brand-400: #34d399;
+    --color-brand-500: #10b981;
+    --color-brand-600: #059669;
+    --color-brand-700: #047857;
+    --color-brand-800: #065f46;
+    --color-brand-900: #064e3b;
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────── */
+
+@layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+        @apply bg-ink-50 text-ink-800 antialiased;
+        font-feature-settings: 'cv02', 'cv03', 'cv04', 'ss01';
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    ::selection {
+        @apply bg-brand-200 text-ink-900;
+    }
+
+}
+
+/* ── Utilitaires personnalisés ────────────────────────────────────────── */
+
+/* Barres de défilement discrètes (listes, tableaux, code). */
+@utility scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-300) transparent;
+
+    &::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        border-radius: var(--radius-full);
+        background-color: var(--color-ink-300);
+    }
+}
+
+/* ── Composants ───────────────────────────────────────────────────────── */
+
+@layer components {
+    .card {
+        @apply rounded-xl border border-ink-200/70 bg-white shadow-sm;
+    }
+
+    .card-header {
+        @apply flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-5 py-4;
+    }
+
+    .card-title {
+        @apply text-sm font-semibold text-ink-900;
+    }
+
+    .card-body {
+        @apply p-5;
+    }
+
+    /* Tailwind 4 n'autorise pas `@apply` d'une classe personnalisée : chaque variante
+       re-déclare la base commune via le sélecteur groupé. */
+    .btn,
+    .btn-primary,
+    .btn-secondary,
+    .btn-ghost,
+    .btn-danger {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium
+            transition-colors duration-150 focus:outline-none focus-visible:ring-2
+            focus-visible:ring-brand-500/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed
+            disabled:opacity-50;
+    }
+
+    .btn-primary {
+        @apply bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800;
+    }
+
+    .btn-secondary {
+        @apply border border-ink-200 bg-white text-ink-700 hover:bg-ink-50;
+    }
+
+    .btn-ghost {
+        @apply text-ink-600 hover:bg-ink-100;
+    }
+
+    .btn-danger {
+        @apply bg-rose-600 text-white hover:bg-rose-700;
+    }
+
+    .btn-sm {
+        @apply px-2.5 py-1.5 text-xs;
+    }
+
+    .input {
+        @apply block w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900
+            placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2
+            focus:ring-brand-500/30 disabled:bg-ink-50 disabled:text-ink-500;
+    }
+
+    .label {
+        @apply mb-1.5 block text-xs font-medium uppercase tracking-wide text-ink-500;
+    }
+
+    .hint {
+        @apply mt-1 text-xs text-ink-500;
+    }
+
+    .field-error {
+        @apply mt-1 text-xs font-medium text-rose-600;
+    }
+
+    .badge {
+        @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium;
+    }
+
+    .table-wrap {
+        @apply overflow-x-auto;
+    }
+
+    .table {
+        @apply w-full min-w-full border-collapse text-left text-sm;
+    }
+
+    .table thead th {
+        @apply whitespace-nowrap border-b border-ink-200 bg-ink-50/70 px-4 py-2.5 text-xs
+            font-semibold uppercase tracking-wide text-ink-500;
+    }
+
+    .table tbody td {
+        @apply border-b border-ink-100 px-4 py-3 align-middle text-ink-700;
+    }
+
+    .table tbody tr:hover {
+        @apply bg-ink-50/60;
+    }
+
+    .nav-link {
+        @apply flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-300
+            transition-colors hover:bg-white/5 hover:text-white;
+    }
+
+    .nav-link-active {
+        @apply bg-brand-500/15 text-white;
+    }
+
+    .stat-value {
+        @apply font-mono text-2xl font-semibold tabular-nums text-ink-900;
+    }
+
+    .skeleton {
+        @apply animate-pulse rounded-md bg-ink-200/70;
+    }
+
+    .kbd {
+        @apply inline-flex items-center rounded border border-ink-200 bg-ink-50 px-1.5 py-0.5
+            font-mono text-[11px] text-ink-600;
+    }
+}
+
+/* ── Transitions Alpine ───────────────────────────────────────────────── */
+
+.fade-enter {
+    transition: opacity 150ms ease-out;
+}
+
+.fade-enter-start {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
 }

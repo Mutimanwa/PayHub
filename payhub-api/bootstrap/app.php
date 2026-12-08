@@ -1,6 +1,7 @@
 <?php
 
 use App\Application\Http\Middleware\CheckPermission;
+use App\Application\Http\Middleware\ConsoleShell;
 use App\Application\Http\Middleware\EnsureApiTokenIsValid;
 use App\Application\Http\Middleware\EnsurePlatformUser;
 use App\Application\Http\Middleware\LogApiRequestMiddleware;
@@ -37,6 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withCommands([
         __DIR__.'/../app/Application/Console/Commands',
     ])
+    ->withProviders([
+        App\Application\Providers\ConsoleServiceProvider::class,
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(prepend: [
             LogApiRequestMiddleware::class,
@@ -51,6 +55,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'log.request' => LogApiRequestMiddleware::class,
             'rate.limit' => RateLimitMiddleware::class,
             'api.token' => EnsureApiTokenIsValid::class,
+            'console.shell' => ConsoleShell::class,
         ]);
 
         // Priorité : clés API → quota → authentification → résolution du tenant →

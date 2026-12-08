@@ -30,6 +30,9 @@ class SessionController extends Controller
         private readonly AuditService $auditService
     ) {}
 
+    /** @var array<string, mixed> Métadonnées de permissions renvoyées par `me()`. */
+    private array $permissionMeta = [];
+
     /**
      * Connexion d'un utilisateur
      */
@@ -152,10 +155,21 @@ class SessionController extends Controller
                             'role' => $m->role?->name,
                         ])->values();
 
+                // Permissions effectives dans l'entreprise demandée : la console marchande
+                // s'en sert pour masquer les actions interdites (le backend reste l'autorité).
+                $permissions = $this->effectivePermissions($tenant, $user);
+                $this->permissionMeta = [
+                    'permissions' => $permissions,
+                    'wildcard' => $permissions === ['*'],
+                    'company_id' => $tenant->companyId(),
+                    'role' => $tenant->hasTenant() ? $tenant->role()?->name : ($user->isPlatformAdmin() ? 'super_admin' : null),
+                ];
+
                 return response()->json([
                     'success' => true,
                     'data' => (new UserResource($user))->additional([])->resolve($request) + [
                         'companies' => $companies,
+                        'meta' => $this->permissionMeta,
                     ],
                 ]);
             } finally {
@@ -167,5 +181,37 @@ class SessionController extends Controller
             'success' => false,
             'message' => 'Non authentifié',
         ], 401);
+    }
+
+    /**
+     * Permissions effectives du principal dans le tenant courant.
+     *
+     * - compte plateforme (`super_admin`) : joker `*` ;
+     * - membre marchand : permissions du rôle porté par `company_users` pour l'entreprise active.
+     *
+     * @return list<string>
+     */
+    private function effectivePermissions(TenantContext $tenant, User $user): array
+    {
+        if ($user->isPlatformAdmin()) {
+            return ['*'];
+        }
+
+        $role = $tenant->role();
+
+        if ($role === null) {
+            return [];
+        }
+
+        $role->loadMissing('permissions');
+
+        /** @var list<string> $names */
+        $names = $role->permissions
+            ->pluck('name')
+            ->filter(static fn ($name): bool => is_string($name) && $name !== '')
+            ->values()
+            ->all();
+
+        return $names;
     }
 }
