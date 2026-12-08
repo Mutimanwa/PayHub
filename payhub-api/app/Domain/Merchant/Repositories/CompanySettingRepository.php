@@ -3,6 +3,7 @@
 /**
  * Repository pour les paramètres d'entreprise
  */
+
 namespace App\Domain\Merchant\Repositories;
 
 use App\Domain\Merchant\Models\CompanySetting;

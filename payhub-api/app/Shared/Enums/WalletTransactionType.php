@@ -3,6 +3,7 @@
 /**
  * Types de transactions de portefeuille
  */
+
 namespace App\Shared\Enums;
 
 enum WalletTransactionType: string
@@ -12,6 +13,8 @@ enum WalletTransactionType: string
     case FEE = 'fee';
     case REFUND = 'refund';
     case PAYOUT = 'payout';
+    case FREEZE = 'freeze';
+    case UNFREEZE = 'unfreeze';
     case ADJUSTMENT = 'adjustment';
 
     /**
@@ -19,12 +22,14 @@ enum WalletTransactionType: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::CREDIT => 'Crédit',
             self::DEBIT => 'Débit',
             self::FEE => 'Frais',
             self::REFUND => 'Remboursement',
             self::PAYOUT => 'Retrait',
+            self::FREEZE => 'Gel de fonds',
+            self::UNFREEZE => 'Dégel de fonds',
             self::ADJUSTMENT => 'Ajustement',
         };
     }
@@ -34,22 +39,23 @@ enum WalletTransactionType: string
      */
     public function isCredit(): bool
     {
-        return in_array($this, [self::CREDIT, self::REFUND]);
+        return $this === self::CREDIT;
     }
 
     /**
-     * Vérifie si le type est un débit (diminution du solde)
+     * Vérifie si le type est un débit (diminution du solde).
+     * Un remboursement client (REFUND) débite le portefeuille du marchand.
      */
     public function isDebit(): bool
     {
-        return in_array($this, [self::DEBIT, self::FEE, self::PAYOUT]);
+        return in_array($this, [self::DEBIT, self::FEE, self::REFUND, self::PAYOUT], true);
     }
 
     /**
-     * Vérifie si le type affecte le solde
+     * Vérifie si le type modifie le solde comptable (hors gel/dégel qui ne touchent que frozen_amount).
      */
     public function affectsBalance(): bool
     {
-        return true;
+        return ! in_array($this, [self::FREEZE, self::UNFREEZE], true);
     }
 }

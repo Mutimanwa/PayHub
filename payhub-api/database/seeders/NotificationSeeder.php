@@ -2,18 +2,30 @@
 
 namespace Database\Seeders;
 
+use App\Domain\Identity\Models\User;
+use App\Domain\Merchant\Models\Company;
 use App\Domain\Notification\Models\Notification;
 use App\Domain\Notification\Models\NotificationTemplate;
+use App\Domain\Payment\Models\Payment;
+use App\Shared\Enums\NotificationChannel;
+use App\Shared\Enums\NotificationType;
 use Illuminate\Database\Seeder;
 
 class NotificationSeeder extends Seeder
 {
     public function run(): void
     {
+        $company = Company::where('email', 'company@payhub.com')->first();
+        if (! $company) {
+            return;
+        }
+        $userIds = User::where('company_id', $company->id)->pluck('id')->all();
+        $paymentIds = Payment::where('company_id', $company->id)->pluck('id')->all();
+
         // Templates
         $templates = [
             [
-                'company_id' => 1,
+                'company_id' => $company->id,
                 'name' => 'payment_success',
                 'type' => 'payment.succeeded',
                 'channel' => 'email',
@@ -22,7 +34,7 @@ class NotificationSeeder extends Seeder
                 'is_default' => true,
             ],
             [
-                'company_id' => 1,
+                'company_id' => $company->id,
                 'name' => 'payment_failed',
                 'type' => 'payment.failed',
                 'channel' => 'email',
@@ -31,7 +43,7 @@ class NotificationSeeder extends Seeder
                 'is_default' => true,
             ],
             [
-                'company_id' => 1,
+                'company_id' => $company->id,
                 'name' => 'refund_success',
                 'type' => 'refund.succeeded',
                 'channel' => 'email',
@@ -54,14 +66,14 @@ class NotificationSeeder extends Seeder
         // Notifications
         for ($i = 1; $i <= 30; $i++) {
             Notification::create([
-                'company_id' => 1,
-                'user_id' => rand(1, 10),
-                'payment_id' => rand(1, 50),
-                'type' => ['payment.succeeded', 'payment.failed', 'refund.succeeded'][array_rand([0, 1, 2])],
-                'channel' => ['email', 'sms', 'webhook'][array_rand([0, 1, 2])],
+                'company_id' => $company->id,
+                'user_id' => $userIds ? $userIds[array_rand($userIds)] : null,
+                'payment_id' => $paymentIds ? $paymentIds[array_rand($paymentIds)] : null,
+                'type' => [NotificationType::PAYMENT_SUCCEEDED->value, NotificationType::PAYMENT_FAILED->value, NotificationType::REFUND_SUCCEEDED->value][array_rand([0, 1, 2])],
+                'channel' => [NotificationChannel::EMAIL->value, NotificationChannel::SMS->value][array_rand([0, 1])],
                 'recipient' => "test{$i}@example.com",
-                'subject' => 'Notification ' . $i,
-                'message' => 'Contenu de la notification ' . $i,
+                'subject' => 'Notification '.$i,
+                'message' => 'Contenu de la notification '.$i,
                 'status' => ['sent', 'delivered', 'failed'][array_rand([0, 1, 2])],
                 'sent_at' => now()->subMinutes(rand(1, 120)),
                 'delivered_at' => now()->subMinutes(rand(1, 60)),

@@ -3,6 +3,7 @@
 /**
  * Types de fournisseurs de paiement
  */
+
 namespace App\Shared\Enums;
 
 enum ProviderType: string
@@ -18,7 +19,7 @@ enum ProviderType: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::MOBILE_MONEY => 'Mobile Money',
             self::CARD => 'Carte bancaire',
             self::BANK => 'Virement bancaire',
@@ -32,7 +33,7 @@ enum ProviderType: string
      */
     public function supportsRefund(): bool
     {
-        return match($this) {
+        return match ($this) {
             self::MOBILE_MONEY, self::CARD, self::BANK => true,
             default => false,
         };
@@ -43,7 +44,7 @@ enum ProviderType: string
      */
     public function supportsRecurring(): bool
     {
-        return match($this) {
+        return match ($this) {
             self::CARD, self::WALLET => true,
             default => false,
         };

@@ -3,6 +3,7 @@
 /**
  * Repository pour les clients
  */
+
 namespace App\Domain\Customer\Repositories;
 
 use App\Domain\Customer\Models\Customer;

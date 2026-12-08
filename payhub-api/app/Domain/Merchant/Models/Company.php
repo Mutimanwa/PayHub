@@ -4,6 +4,7 @@
  * Modèle représentant une entreprise (Merchant)
  * C'est le cœur du système multi-tenant
  */
+
 namespace App\Domain\Merchant\Models;
 
 use App\Domain\Identity\Models\ApiKey;
@@ -13,16 +14,20 @@ use App\Domain\Provider\Models\CompanyProvider;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Webhook\Models\MerchantWebhookEndpoint;
 use App\Shared\Enums\CompanyStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use App\Shared\Traits\HasStatus;
 use App\Shared\Traits\HasUuid;
+use Database\Factories\CompanyFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 class Company extends Model
 {
-    use HasUuid, HasStatus, SoftDeletes;
+    use BelongsToCompany, HasFactory, HasStatus, HasUuid, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -60,6 +65,8 @@ class Company extends Model
 
     /**
      * Relation : Une entreprise a plusieurs utilisateurs
+     *
+     * @return HasMany<User, $this>
      */
     public function users(): HasMany
     {
@@ -68,6 +75,8 @@ class Company extends Model
 
     /**
      * Relation : Une entreprise a plusieurs clés API
+     *
+     * @return HasMany<ApiKey, $this>
      */
     public function apiKeys(): HasMany
     {
@@ -76,6 +85,8 @@ class Company extends Model
 
     /**
      * Relation : Une entreprise a plusieurs paiements
+     *
+     * @return HasMany<Payment, $this>
      */
     public function payments(): HasMany
     {
@@ -84,6 +95,8 @@ class Company extends Model
 
     /**
      * Relation : Une entreprise a plusieurs wallets
+     *
+     * @return HasMany<Wallet, $this>
      */
     public function wallets(): HasMany
     {
@@ -92,6 +105,8 @@ class Company extends Model
 
     /**
      * Relation : Une entreprise a plusieurs fournisseurs configurés
+     *
+     * @return HasMany<CompanyProvider, $this>
      */
     public function companyProviders(): HasMany
     {
@@ -100,6 +115,8 @@ class Company extends Model
 
     /**
      * Relation : Une entreprise a un paramétrage
+     *
+     * @return HasOne<CompanySetting, $this>
      */
     public function settings(): HasOne
     {
@@ -108,6 +125,8 @@ class Company extends Model
 
     /**
      * Relation : Une entreprise a plusieurs endpoints webhook
+     *
+     * @return HasMany<MerchantWebhookEndpoint, $this>
      */
     public function webhookEndpoints(): HasMany
     {
@@ -116,6 +135,8 @@ class Company extends Model
 
     /**
      * Relation : Une entreprise a plusieurs utilisateurs avec rôle
+     *
+     * @return HasMany<CompanyUser, $this>
      */
     public function companyUsers(): HasMany
     {
@@ -147,6 +168,14 @@ class Company extends Model
     }
 
     /**
+     * Vérifie si l'entreprise est suspendue
+     */
+    public function isSuspended(): bool
+    {
+        return $this->status === CompanyStatus::SUSPENDED;
+    }
+
+    /**
      * Récupère le wallet par défaut de l'entreprise
      */
     public function getDefaultWallet(): ?Wallet
@@ -159,7 +188,7 @@ class Company extends Model
     /**
      * Récupère les fournisseurs actifs de l'entreprise
      */
-    public function getActiveProviders(): \Illuminate\Support\Collection
+    public function getActiveProviders(): Collection
     {
         return $this->companyProviders()
             ->where('status', 'active')
@@ -193,5 +222,28 @@ class Company extends Model
     {
         return $query->where('name', 'LIKE', "%{$search}%")
             ->orWhere('email', 'LIKE', "%{$search}%");
+    }
+
+    /**
+     * Résout la factory associée (modèles hors App\Models).
+     */
+    /**
+     * Liaisons utilisateurs ↔ entreprise avec leur rôle local.
+     *
+     * @return HasMany<CompanyUser, $this>
+     */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(CompanyUser::class);
+    }
+
+    public function tenancySelfScoped(): bool
+    {
+        return true;
+    }
+
+    protected static function newFactory(): CompanyFactory
+    {
+        return CompanyFactory::new();
     }
 }

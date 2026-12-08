@@ -3,6 +3,7 @@
 /**
  * Statuts possibles pour une facture d'abonnement
  */
+
 namespace App\Shared\Enums;
 
 enum InvoiceStatus: string
@@ -18,7 +19,7 @@ enum InvoiceStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::DRAFT => 'Brouillon',
             self::SENT => 'Envoyée',
             self::PAID => 'Payée',

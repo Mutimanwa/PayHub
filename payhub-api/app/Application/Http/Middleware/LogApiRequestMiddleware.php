@@ -1,113 +1,94 @@
 <?php
 
 /**
- * Middleware pour journaliser les requêtes API
+ * Middleware unique de métrologie des requêtes API.
+ * Ajoute un X-Request-Id et persiste les métriques APRÈS l'envoi de la réponse (terminate),
+ * sans jamais journaliser les corps de requêtes ni les secrets.
  */
+
 namespace App\Application\Http\Middleware;
 
 use App\Domain\Audit\Services\AuditService;
 use App\Domain\Identity\Models\ApiKey;
+use App\Domain\Identity\Models\User;
 use App\Domain\Monitoring\Models\ApiRequest;
+use App\Shared\Enums\AuditAction;
+use App\Shared\Enums\AuditResourceType;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
 
 class LogApiRequestMiddleware
 {
+    private float $startTime = 0.0;
+
+    private string $requestId = '';
+
     public function __construct(
         private readonly AuditService $auditService
     ) {}
 
-    /**
-     * Handle an incoming request.
-     */
-    public function handle(Request $request, Closure $next): mixed
+    public function handle(Request $request, Closure $next): Response
     {
-        $startTime = microtime(true);
+        $this->startTime = microtime(true);
+        $this->requestId = $request->header('X-Request-Id') ?: 'req_'.Str::random(20);
 
-        // Générer un ID de requête unique
-        $requestId = $this->generateRequestId();
-        $request->headers->set('X-Request-Id', $requestId);
+        $request->attributes->set('request_id', $this->requestId);
 
-        // Traiter la requête
         $response = $next($request);
-
-        // Calculer le temps d'exécution
-        $duration = (int) ((microtime(true) - $startTime) * 1000);
-
-        // Journaliser la requête
-        $this->logRequest($request, $response, $duration, $requestId);
-
-        // Ajouter l'ID de requête dans la réponse
-        $response->headers->set('X-Request-Id', $requestId);
+        $response->headers->set('X-Request-Id', $this->requestId);
 
         return $response;
     }
 
-    /**
-     * Génère un ID de requête unique
-     */
-    private function generateRequestId(): string
-    {
-        return 'req_' . Str::random(16) . '_' . time();
-    }
-
-    /**
-     * Journalise la requête
-     */
-    private function logRequest(Request $request, $response, int $duration, string $requestId): void
+    public function terminate(Request $request, Response $response): void
     {
         try {
-            $user = $request->user();
-            $companyId = $user?->company_id;
+            $duration = (int) ((microtime(true) - $this->startTime) * 1000);
+            $principal = $request->user();
 
-            // Récupérer la clé API si utilisée
-            $apiKeyId = null;
-            if ($request->hasHeader('X-PUBLIC-KEY')) {
-                $publicKey = $request->header('X-PUBLIC-KEY');
-                $apiKey = ApiKey::where('public_key', $publicKey)->first();
-                if ($apiKey) {
-                    $apiKeyId = $apiKey->id;
-                    // Mettre à jour la date de dernière utilisation
-                    $apiKey->markAsUsed();
-                }
-            }
+            $userId = $principal instanceof User ? $principal->id : null;
+            $apiKey = $principal instanceof ApiKey
+                ? $principal
+                : $request->attributes->get('payhub_api_key');
 
-            // Créer le log
+            $companyId = $request->attributes->get('payhub_tenant_company_id')
+                ?? ($principal instanceof User ? $principal->company_id : $apiKey?->company_id);
+
             ApiRequest::create([
                 'company_id' => $companyId,
-                'api_key_id' => $apiKeyId,
+                'api_key_id' => $apiKey?->id,
                 'method' => $request->method(),
-                'endpoint' => $request->path(),
+                'endpoint' => substr($request->path(), 0, 255),
                 'ip_address' => $request->ip(),
-                'response_code' => $response->status(),
+                'response_code' => $response->getStatusCode(),
                 'duration_ms' => $duration,
                 'created_at' => now(),
             ]);
 
-            // Si c'est une erreur 4xx ou 5xx, journaliser dans l'audit
-            if ($response->status() >= 400) {
+            if ($response->getStatusCode() >= 500) {
                 $this->auditService->logWithRequest(
-                    'api_error',
-                    'api_request',
+                    AuditAction::API_ERROR->value,
+                    AuditResourceType::SYSTEM->value,
                     null,
                     $companyId,
-                    $user?->id,
+                    $userId,
                     [
-                        'request_id' => $requestId,
+                        'request_id' => $this->requestId,
                         'method' => $request->method(),
-                        'path' => $request->path(),
-                        'status' => $response->status(),
-                        'duration' => $duration,
+                        'path' => substr($request->path(), 0, 255),
+                        'status' => $response->getStatusCode(),
+                        'duration_ms' => $duration,
                     ],
                     $request
                 );
             }
-        } catch (\Exception $e) {
-            // Ignorer les erreurs de logging pour ne pas bloquer la requête
-            \Illuminate\Support\Facades\Log::error('Failed to log API request', [
+        } catch (\Throwable $e) {
+            Log::warning('Échec de la journalisation de la requête API', [
+                'request_id' => $this->requestId,
                 'error' => $e->getMessage(),
-                'request_id' => $requestId,
             ]);
         }
     }

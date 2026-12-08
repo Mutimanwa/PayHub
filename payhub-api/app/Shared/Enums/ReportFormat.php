@@ -3,6 +3,7 @@
 /**
  * Formats de rapport disponibles
  */
+
 namespace App\Shared\Enums;
 
 enum ReportFormat: string
@@ -17,7 +18,7 @@ enum ReportFormat: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::JSON => 'JSON',
             self::CSV => 'CSV',
             self::EXCEL => 'Excel',

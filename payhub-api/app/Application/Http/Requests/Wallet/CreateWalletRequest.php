@@ -3,8 +3,10 @@
 /**
  * Requête de validation pour la création d'un portefeuille
  */
+
 namespace App\Application\Http\Requests\Wallet;
 
+use App\Shared\Rules\MinorAmount;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CreateWalletRequest extends FormRequest
@@ -17,8 +19,8 @@ class CreateWalletRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'currency' => ['required', 'string', 'size:3'],
-            'balance' => ['nullable', 'numeric', 'min:0'],
+            'currency' => ['required', 'string', 'regex:/^[A-Z]{3}$/'],
+            'balance' => ['nullable', 'integer', MinorAmount::nonNegative()],
             'status' => ['nullable', 'string', 'in:active,frozen,closed'],
         ];
     }

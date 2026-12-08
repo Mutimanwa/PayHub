@@ -3,6 +3,7 @@
 /**
  * Repository pour les méthodes de paiement
  */
+
 namespace App\Domain\Payment\Repositories;
 
 use App\Domain\Payment\Models\PaymentMethod;

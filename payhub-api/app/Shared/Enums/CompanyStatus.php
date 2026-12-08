@@ -3,6 +3,7 @@
 /**
  * Statuts possibles pour une entreprise
  */
+
 namespace App\Shared\Enums;
 
 enum CompanyStatus: string
@@ -17,7 +18,7 @@ enum CompanyStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PENDING => 'En attente de validation',
             self::ACTIVE => 'Active',
             self::INACTIVE => 'Inactive',

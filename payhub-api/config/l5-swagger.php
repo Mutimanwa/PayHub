@@ -22,8 +22,8 @@ return [
             ],
             'paths' => [
                 'base' => base_path('vendor/l5-swagger'),
-                'docs_json' => storage_path('api-docs/api-docs.json'),
-                'docs_yaml' => storage_path('api-docs/api-docs.yaml'),
+                'docs_json' => 'api-docs.json',
+                'docs_yaml' => 'api-docs.yaml',
                 'annotations' => [
                     base_path('app'),
                 ],
@@ -32,7 +32,7 @@ return [
                 'bearerAuth' => [
                     'type' => 'http',
                     'scheme' => 'bearer',
-                    'bearerFormat' => 'JWT',
+                    'bearerFormat' => 'Sanctum',
                 ],
                 'apiKeyAuth' => [
                     'type' => 'apiKey',

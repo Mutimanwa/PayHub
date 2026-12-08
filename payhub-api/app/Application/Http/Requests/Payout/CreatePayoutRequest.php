@@ -3,9 +3,11 @@
 /**
  * Requête de validation pour la création d'un retrait
  */
+
 namespace App\Application\Http\Requests\Payout;
 
 use App\Shared\Enums\PayoutMethod;
+use App\Shared\Rules\MinorAmount;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,8 +21,9 @@ class CreatePayoutRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'currency' => ['nullable', 'string', 'size:3'],
+            'amount' => ['required', 'integer', MinorAmount::positive()],
+            'currency' => ['nullable', 'string', 'regex:/^[A-Z]{3}$/'],
+            'provider_id' => ['nullable', 'integer', 'exists:providers,id'],
             'payout_method' => ['required', 'string', Rule::in(array_column(PayoutMethod::cases(), 'value'))],
             'destination_details' => ['required', 'array'],
             'destination_details.bank_name' => ['required_if:payout_method,bank', 'string', 'max:100'],
@@ -38,7 +41,7 @@ class CreatePayoutRequest extends FormRequest
     {
         return [
             'amount.required' => 'Le montant est requis.',
-            'amount.min' => 'Le montant doit être supérieur à 0.',
+            'amount.integer' => 'Le montant doit être un entier en unités mineures (flottants interdits).',
             'currency.size' => 'La devise doit être un code ISO à 3 caractères.',
             'payout_method.required' => 'La méthode de retrait est requise.',
             'payout_method.in' => 'La méthode de retrait n\'est pas valide.',

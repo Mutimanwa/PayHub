@@ -3,6 +3,7 @@
 /**
  * Statuts possibles pour un abonnement
  */
+
 namespace App\Shared\Enums;
 
 enum SubscriptionStatus: string
@@ -19,7 +20,7 @@ enum SubscriptionStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::ACTIVE => 'Actif',
             self::PAST_DUE => 'En retard',
             self::CANCELLED => 'Annulé',

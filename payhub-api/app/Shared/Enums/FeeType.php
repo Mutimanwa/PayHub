@@ -3,6 +3,7 @@
 /**
  * Types de frais
  */
+
 namespace App\Shared\Enums;
 
 enum FeeType: string
@@ -17,7 +18,7 @@ enum FeeType: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::TRANSACTION => 'Frais de transaction',
             self::SUBSCRIPTION => 'Frais d\'abonnement',
             self::PAYOUT => 'Frais de retrait',

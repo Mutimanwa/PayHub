@@ -3,11 +3,16 @@
 /**
  * Resource pour les notifications
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Notification\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin Notification
+ */
 class NotificationResource extends JsonResource
 {
     public function toArray(Request $request): array

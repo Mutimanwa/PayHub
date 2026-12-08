@@ -4,11 +4,14 @@
  * Modèle représentant un remboursement
  * Gère les remboursements de paiements effectués
  */
+
 namespace App\Domain\Refund\Models;
 
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Shared\Enums\RefundStatus;
+use App\Shared\Support\DateRange;
+use App\Shared\Tenancy\BelongsToCompany;
 use App\Shared\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Refund extends Model
 {
-    use HasUuid;
+    use BelongsToCompany, HasUuid;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -26,6 +29,7 @@ class Refund extends Model
         'payment_id',
         'reference',
         'amount',
+        'currency',
         'reason',
         'status',
         'provider_refund_id',
@@ -37,13 +41,15 @@ class Refund extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
         'status' => RefundStatus::class,
         'cancelled_at' => 'datetime',
     ];
 
     /**
      * Relation : Le remboursement appartient à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {
@@ -52,10 +58,13 @@ class Refund extends Model
 
     /**
      * Relation : Le remboursement a plusieurs transactions de wallet
+     *
+     * @return HasMany<WalletTransaction, $this>
      */
     public function walletTransactions(): HasMany
     {
-        return $this->hasMany(WalletTransaction::class);
+        return $this->hasMany(WalletTransaction::class, 'source_id', 'id')
+            ->where('source_type', 'refund');
     }
 
     /**
@@ -101,7 +110,7 @@ class Refund extends Model
     /**
      * Marque le remboursement comme réussi
      */
-    public function markAsSuccess(string $providerRefundId = null): void
+    public function markAsSuccess(?string $providerRefundId = null): void
     {
         $this->update([
             'status' => RefundStatus::SUCCESS->value,
@@ -125,7 +134,7 @@ class Refund extends Model
      */
     public function cancel(): void
     {
-        if (!$this->canBeCancelled()) {
+        if (! $this->canBeCancelled()) {
             throw new \InvalidArgumentException('Ce remboursement ne peut pas être annulé.');
         }
 
@@ -172,6 +181,16 @@ class Refund extends Model
      */
     public function scopeBetweenDates($query, string $start, string $end)
     {
-        return $query->whereBetween('created_at', [$start, $end]);
+        return $query->whereBetween('created_at', DateRange::timestamps($start, $end));
+    }
+
+    public function effectiveCurrency(): string
+    {
+        return (string) ($this->currency ?? $this->payment->currency ?? 'EUR');
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'payment';
     }
 }

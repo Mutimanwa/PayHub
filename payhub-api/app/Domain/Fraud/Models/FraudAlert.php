@@ -4,16 +4,20 @@
  * Modèle représentant une alerte de fraude
  * Générée lorsqu'une règle de fraude est déclenchée
  */
+
 namespace App\Domain\Fraud\Models;
 
 use App\Domain\Identity\Models\User;
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\FraudAlertStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class FraudAlert extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -37,6 +41,8 @@ class FraudAlert extends Model
 
     /**
      * Relation : L'alerte est liée à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {
@@ -45,6 +51,8 @@ class FraudAlert extends Model
 
     /**
      * Relation : L'alerte est liée à une règle
+     *
+     * @return BelongsTo<FraudRule, $this>
      */
     public function rule(): BelongsTo
     {
@@ -53,6 +61,8 @@ class FraudAlert extends Model
 
     /**
      * Relation : L'alerte a été revue par un utilisateur
+     *
+     * @return BelongsTo<User, $this>
      */
     public function reviewer(): BelongsTo
     {
@@ -161,5 +171,10 @@ class FraudAlert extends Model
     public function scopeForPayment($query, int $paymentId)
     {
         return $query->where('payment_id', $paymentId);
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'payment';
     }
 }

@@ -3,10 +3,10 @@
 /**
  * Repository pour les fournisseurs
  */
+
 namespace App\Domain\Provider\Repositories;
 
 use App\Domain\Provider\Models\Provider;
-use App\Shared\Enums\ProviderStatus;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -72,7 +72,8 @@ class ProviderRepository
      */
     public function getProvidersSupportingRefund(): Collection
     {
-        return Provider::supportsRefund()
+        return Provider::query()
+            ->refundable()
             ->active()
             ->get();
     }

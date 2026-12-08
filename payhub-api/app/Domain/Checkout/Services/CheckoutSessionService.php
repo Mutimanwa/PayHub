@@ -4,14 +4,18 @@
  * Service de gestion des sessions de checkout
  * Crée et gère les liens de paiement
  */
+
 namespace App\Domain\Checkout\Services;
 
+use App\Core\Exceptions\PaymentProviderException;
 use App\Domain\Checkout\Models\CheckoutSession;
 use App\Domain\Checkout\Repositories\CheckoutRepository;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Services\PaymentEngineService;
+use App\Shared\Database\Transactions;
+use App\Shared\Enums\CheckoutStatus;
 use App\Shared\Enums\PaymentStatus;
-use Illuminate\Support\Facades\DB;
+use App\Shared\Rules\MinorAmount;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -27,7 +31,7 @@ class CheckoutSessionService
      */
     public function createSession(Company $company, array $data): CheckoutSession
     {
-        return DB::transaction(function () use ($company, $data) {
+        return Transactions::run(function () use ($company, $data) {
             // Valider les données
             $validated = $this->validateSessionData($data);
 
@@ -82,8 +86,8 @@ class CheckoutSessionService
     private function validateSessionData(array $data): array
     {
         $rules = [
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'currency' => ['nullable', 'string', 'size:3'],
+            'amount' => ['required', 'integer', MinorAmount::positive()],
+            'currency' => ['nullable', 'string', 'regex:/^[A-Z]{3}$/'],
             'customer_name' => ['nullable', 'string', 'max:150'],
             'customer_email' => ['nullable', 'email', 'max:150'],
             'customer_phone' => ['nullable', 'string', 'max:50'],
@@ -110,7 +114,7 @@ class CheckoutSessionService
     private function generateUniqueToken(): string
     {
         do {
-            $token = 'cs_' . Str::random(32);
+            $token = 'cs_'.Str::random(32);
         } while ($this->checkoutRepository->findByToken($token) !== null);
 
         return $token;
@@ -123,12 +127,12 @@ class CheckoutSessionService
     {
         $session = $this->checkoutRepository->findByToken($token);
 
-        if (!$session) {
+        if (! $session) {
             return null;
         }
 
         // Vérifier si la session a expiré
-        if ($session->isExpired() && !$session->status->isFinal()) {
+        if ($session->isExpired() && ! $session->status->isFinal()) {
             $session->markAsExpired();
             $session->refresh();
         }
@@ -143,14 +147,14 @@ class CheckoutSessionService
     {
         $session = $this->getSession($token);
 
-        if (!$session) {
+        if (! $session) {
             return [
                 'valid' => false,
                 'error' => 'Session de paiement introuvable.',
             ];
         }
 
-        if (!$session->isValid()) {
+        if (! $session->isValid()) {
             return [
                 'valid' => false,
                 'error' => 'Cette session de paiement n\'est plus valide.',
@@ -171,14 +175,42 @@ class CheckoutSessionService
     {
         $session = $this->getSession($token);
 
-        if (!$session) {
+        if (! $session) {
             return [
                 'success' => false,
                 'error' => 'Session de paiement introuvable.',
             ];
         }
 
-        if (!$session->isValid()) {
+        // Rejeu côté client pendant que le PSP traite déjà le paiement : renvoyer l'action existante.
+        if ($session->status === CheckoutStatus::PROCESSING && $session->payment !== null) {
+            $payment = $session->payment;
+            if ($payment->status === PaymentStatus::SUCCESS) {
+                $session->markAsCompleted();
+
+                return [
+                    'success' => true,
+                    'pending' => false,
+                    'payment' => $payment,
+                    'session' => $session->refresh(),
+                    'redirect_url' => $session->success_url ?? $payment->redirect_url,
+                    'payment_action' => null,
+                ];
+            }
+
+            if ($payment->isProcessing() && $payment->provider_transaction_id !== null) {
+                return [
+                    'success' => true,
+                    'pending' => true,
+                    'payment' => $payment,
+                    'session' => $session,
+                    'redirect_url' => $payment->metadata['_gateway_action']['payment_url'] ?? null,
+                    'payment_action' => $payment->metadata['_gateway_action'] ?? null,
+                ];
+            }
+        }
+
+        if (! $session->isValid()) {
             return [
                 'success' => false,
                 'error' => 'Cette session de paiement n\'est plus valide.',
@@ -190,28 +222,75 @@ class CheckoutSessionService
         $session->update(['status' => CheckoutStatus::PROCESSING->value]);
 
         try {
-            // Traiter le paiement
+            // Initier le paiement auprès du PSP (hors transaction SQL — M3).
             $payment = $this->paymentEngineService->processPayment($session->payment);
 
-            // Marquer la session comme complétée
-            $session->markAsCompleted();
+            if ($payment->status === PaymentStatus::SUCCESS) {
+                $session->markAsCompleted();
 
-            // TODO: Déclencher l'événement CheckoutSessionCompleted
+                return [
+                    'success' => true,
+                    'pending' => false,
+                    'payment' => $payment,
+                    'session' => $session->refresh(),
+                    'redirect_url' => $session->success_url ?? $payment->redirect_url,
+                    'payment_action' => null,
+                ];
+            }
+
+            if ($payment->isProcessing()) {
+                // Confirmation asynchrone attendue (webhook PSP) : la session reste `processing`.
+                return [
+                    'success' => true,
+                    'pending' => true,
+                    'payment' => $payment,
+                    'session' => $session->refresh(),
+                    'redirect_url' => $payment->metadata['_gateway_action']['payment_url'] ?? null,
+                    'payment_action' => $payment->metadata['_gateway_action'] ?? null,
+                ];
+            }
+
+            $session->update(['status' => CheckoutStatus::CANCELLED->value]);
 
             return [
-                'success' => true,
-                'payment' => $payment,
-                'session' => $session,
-                'redirect_url' => $session->success_url ?? $session->payment->redirect_url,
+                'success' => false,
+                'error' => 'Le paiement a été refusé par le fournisseur.',
+                'status' => $session->status_label,
+            ];
+        } catch (PaymentProviderException $e) {
+            // Rejet définitif du PSP (le paiement est déjà FAILED) : la session ne repasse JAMAIS en attente.
+            $session->update(['status' => CheckoutStatus::CANCELLED->value]);
+
+            return [
+                'success' => false,
+                'error' => $e->getMessage(),
+                'status' => $session->refresh()->status_label,
             ];
         } catch (\Exception $e) {
-            // Marquer la session comme en attente en cas d'erreur
+            // Erreur inattendue : si le paiement a déjà été transmis (processing/success),
+            // ne jamais réouvrir la session en `pending` (risque de double initiation).
+            $currentPayment = $session->payment?->fresh();
+            if ($currentPayment !== null && ($currentPayment->isProcessing() || $currentPayment->status === PaymentStatus::SUCCESS)) {
+                if ($currentPayment->status === PaymentStatus::SUCCESS) {
+                    $session->markAsCompleted();
+                }
+
+                return [
+                    'success' => true,
+                    'pending' => $currentPayment->isProcessing(),
+                    'payment' => $currentPayment,
+                    'session' => $session->refresh(),
+                    'redirect_url' => $currentPayment->metadata['_gateway_action']['payment_url'] ?? $session->success_url,
+                    'payment_action' => $currentPayment->metadata['_gateway_action'] ?? null,
+                ];
+            }
+
             $session->update(['status' => CheckoutStatus::PENDING->value]);
 
             return [
                 'success' => false,
                 'error' => $e->getMessage(),
-                'status' => $session->status_label,
+                'status' => $session->refresh()->status_label,
             ];
         }
     }
@@ -219,18 +298,18 @@ class CheckoutSessionService
     /**
      * Annule une session de checkout
      */
-    public function cancelSession(string $token, string $reason = null): array
+    public function cancelSession(string $token, ?string $reason = null): array
     {
         $session = $this->getSession($token);
 
-        if (!$session) {
+        if (! $session) {
             return [
                 'success' => false,
                 'error' => 'Session de paiement introuvable.',
             ];
         }
 
-        if (!$session->status->canBeCancelled()) {
+        if (! $session->status->canBeCancelled()) {
             return [
                 'success' => false,
                 'error' => 'Cette session ne peut pas être annulée.',

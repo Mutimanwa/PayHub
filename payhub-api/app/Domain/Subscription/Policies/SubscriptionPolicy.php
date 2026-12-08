@@ -10,6 +10,11 @@ class SubscriptionPolicy
 {
     use HandlesAuthorization;
 
+    public function before(User $user, string $ability): ?bool
+    {
+        return $user->isPlatformAdmin() ? true : null;
+    }
+
     public function viewAny(User $user): bool
     {
         return true;
@@ -17,11 +22,8 @@ class SubscriptionPolicy
 
     public function view(User $user, Subscription $subscription): bool
     {
-        if ($user->role?->name === 'super_admin') {
-            return true;
-        }
 
-        return $user->company_id === $subscription->company_id;
+        return $user->belongsToCompany($subscription->company_id);
     }
 
     public function create(User $user): bool
@@ -31,7 +33,7 @@ class SubscriptionPolicy
 
     public function update(User $user, Subscription $subscription): bool
     {
-        if ($user->company_id !== $subscription->company_id) {
+        if (! $user->belongsToCompany($subscription->company_id)) {
             return false;
         }
 
@@ -40,7 +42,7 @@ class SubscriptionPolicy
 
     public function cancel(User $user, Subscription $subscription): bool
     {
-        if ($user->company_id !== $subscription->company_id) {
+        if (! $user->belongsToCompany($subscription->company_id)) {
             return false;
         }
 

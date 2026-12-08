@@ -1,9 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 /**
- * Calculateur de frais
- * Détermine la règle applicable et calcule les frais
+ * Moteur unique de calcul des frais en unités mineures (M2).
+ *
+ * Priorité de sélection d'une règle pour (devise, type) :
+ *   1. règle entreprise + PSP + devise
+ *   2. règle entreprise (tous PSP) + devise
+ *   3. règle globale plateforme + devise
+ *   4. configuration par défaut (pourcentage + fixe en unités mineures par devise)
+ *
+ * Garanties :
+ *   - arrondi demi-supérieur selon l'exposant ISO 4217 (BIF = 0, USD/EUR = 2) via Money/bcmath ;
+ *   - plancher min_amount / plafond max_amount appliqués aux frais (en unités mineures) ;
+ *   - total des frais plafonné au montant brut (net_amount >= 0 toujours).
  */
+
 namespace App\Domain\Fee\Calculators;
 
 use App\Domain\Fee\Models\FeeRule;
@@ -11,6 +24,8 @@ use App\Domain\Fee\Repositories\FeeRepository;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Provider\Models\Provider;
 use App\Shared\Enums\FeeType;
+use App\Shared\Support\Money;
+use InvalidArgumentException;
 
 class FeeCalculator
 {
@@ -19,64 +34,63 @@ class FeeCalculator
     ) {}
 
     /**
-     * Calcule les frais pour une transaction
+     * @return array{percentage: string, percentage_rate: string, fixed_amount: int, percentage_fee: int, fixed_fee: int, total: int, net_amount: int, currency: string, rule_id: int|null, total_formatted: string, net_amount_formatted: string}
      */
     public function calculateTransactionFee(
-        float $amount,
+        int|Money $amount,
         Company $company,
         ?Provider $provider = null,
-        string $type = FeeType::TRANSACTION
+        string $type = FeeType::TRANSACTION->value,
+        ?string $currency = null,
+        ?string $paymentMethod = null,
     ): array {
-        // Chercher une règle spécifique (company + provider)
-        if ($provider) {
-            $rule = $this->feeRepository->getSpecificRule(
-                $company->id,
-                $provider->id,
-                $type
-            );
+        $gross = $this->toMoney($amount, $currency ?? (string) ($company->default_currency ?? 'EUR'));
 
-            if ($rule) {
-                return $this->calculateWithRule($amount, $rule);
-            }
+        if ($gross->isNegative()) {
+            throw new InvalidArgumentException('Le montant de la transaction ne peut pas être négatif.');
         }
 
-        // Chercher une règle spécifique à l'entreprise
-        $rule = $this->feeRepository->getByCompanyId($company->id)
-            ->firstWhere('fee_type', $type);
+        $rule = $this->feeRepository->findApplicableRule(
+            (int) $company->id,
+            $provider !== null ? (int) $provider->id : null,
+            $type,
+            $gross->currency(),
+            $paymentMethod,
+        );
 
-        if ($rule) {
-            return $this->calculateWithRule($amount, $rule);
+        if ($rule !== null) {
+            return $rule->calculateFee($gross);
         }
 
-        // Utiliser la règle par défaut
-        $rule = $this->feeRepository->getDefaultRule($type);
-
-        if ($rule) {
-            return $this->calculateWithRule($amount, $rule);
-        }
-
-        // Aucune règle trouvée, frais par défaut
-        return [
-            'percentage_rate' => config('payhub.fees.default_percentage', 2.5),
-            'fixed_amount' => config('payhub.fees.default_fixed', 0.30),
-            'percentage_fee' => round($amount * (config('payhub.fees.default_percentage', 2.5) / 100), 2),
-            'fixed_fee' => config('payhub.fees.default_fixed', 0.30),
-            'total' => round(
-                ($amount * (config('payhub.fees.default_percentage', 2.5) / 100)) + config('payhub.fees.default_fixed', 0.30),
-                2
-            ),
-            'net_amount' => round(
-                $amount - (($amount * (config('payhub.fees.default_percentage', 2.5) / 100)) + config('payhub.fees.default_fixed', 0.30)),
-                2
-            ),
-        ];
+        return $this->calculateDefault($gross);
     }
 
     /**
-     * Calcule les frais avec une règle
+     * @return array{percentage: string, percentage_rate: string, fixed_amount: int, percentage_fee: int, fixed_fee: int, total: int, net_amount: int, currency: string, rule_id: int|null, total_formatted: string, net_amount_formatted: string}
      */
-    private function calculateWithRule(float $amount, FeeRule $rule): array
+    private function calculateDefault(Money $gross): array
     {
-        return $rule->calculateFee($amount);
+        $percentage = (string) config('payhub.fees.default_percentage', '2.5');
+        $fixedByCurrency = (array) config('payhub.fees.default_fixed_minor', ['default' => 30]);
+        $fixedMinor = (int) ($fixedByCurrency[$gross->currency()] ?? $fixedByCurrency['default'] ?? 0);
+
+        return FeeRule::computeBreakdown(
+            gross: $gross,
+            percentage: $percentage,
+            fixedMinor: $fixedMinor,
+            minMinor: null,
+            maxMinor: null,
+            ruleId: null,
+        );
+    }
+
+    private function toMoney(int|Money $amount, string $fallbackCurrency): Money
+    {
+        if ($amount instanceof Money) {
+            // Une instance Money explicite fait foi sur sa propre devise.
+            return $amount;
+        }
+
+        return Money::ofMinor($amount, $fallbackCurrency);
     }
 }

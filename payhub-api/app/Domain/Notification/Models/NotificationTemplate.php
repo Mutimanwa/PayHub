@@ -4,15 +4,19 @@
  * Modèle représentant un template de notification
  * Permet de personnaliser le contenu des notifications
  */
+
 namespace App\Domain\Notification\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\NotificationChannel;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class NotificationTemplate extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -35,6 +39,8 @@ class NotificationTemplate extends Model
 
     /**
      * Relation : Le template appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -57,7 +63,7 @@ class NotificationTemplate extends Model
         $content = $this->body;
 
         foreach ($variables as $key => $value) {
-            $content = str_replace('{{' . $key . '}}', $value, $content);
+            $content = str_replace('{{'.$key.'}}', $value, $content);
         }
 
         return $content;
@@ -71,7 +77,7 @@ class NotificationTemplate extends Model
         $subject = $this->subject ?? '';
 
         foreach ($variables as $key => $value) {
-            $subject = str_replace('{{' . $key . '}}', $value, $subject);
+            $subject = str_replace('{{'.$key.'}}', $value, $subject);
         }
 
         return $subject;
@@ -99,5 +105,10 @@ class NotificationTemplate extends Model
     public function scopeByChannel($query, string $channel)
     {
         return $query->where('channel', $channel);
+    }
+
+    public function tenancyIncludesGlobalRecords(): bool
+    {
+        return true;
     }
 }

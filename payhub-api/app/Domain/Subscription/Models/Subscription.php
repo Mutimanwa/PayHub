@@ -4,12 +4,15 @@
  * Modèle représentant un abonnement
  * Gère les paiements récurrents
  */
+
 namespace App\Domain\Subscription\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\SubscriptionInterval;
 use App\Shared\Enums\SubscriptionStatus;
+use App\Shared\Tenancy\BelongsToCompany;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,7 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Subscription extends Model
 {
-    use SoftDeletes;
+    use BelongsToCompany, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -44,7 +47,7 @@ class Subscription extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
         'interval' => SubscriptionInterval::class,
         'status' => SubscriptionStatus::class,
         'starts_at' => 'datetime',
@@ -56,6 +59,8 @@ class Subscription extends Model
 
     /**
      * Relation : L'abonnement appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -64,6 +69,8 @@ class Subscription extends Model
 
     /**
      * Relation : L'abonnement est lié à un paiement initial
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function initialPayment(): BelongsTo
     {
@@ -72,6 +79,8 @@ class Subscription extends Model
 
     /**
      * Relation : L'abonnement a plusieurs factures
+     *
+     * @return HasMany<SubscriptionInvoice, $this>
      */
     public function invoices(): HasMany
     {
@@ -130,9 +139,9 @@ class Subscription extends Model
     /**
      * Calcule la prochaine date de facturation
      */
-    public function getNextBillingDate(): ?\DateTime
+    public function getNextBillingDate(): ?Carbon
     {
-        if (!$this->isActive()) {
+        if (! $this->isActive()) {
             return null;
         }
 
@@ -151,20 +160,21 @@ class Subscription extends Model
     /**
      * Calcule la date de fin de la période en cours
      */
-    public function getCurrentPeriodEnd(): ?\DateTime
+    public function getCurrentPeriodEnd(): ?Carbon
     {
-        if (!$this->isActive()) {
+        if (! $this->isActive()) {
             return null;
         }
 
         $nextBilling = $this->getNextBillingDate();
 
-        if (!$nextBilling) {
+        if (! $nextBilling) {
             return null;
         }
 
         // Ajouter l'intervalle
         $intervalDays = $this->interval->days() * $this->interval_count;
+
         return $nextBilling->copy()->addDays($intervalDays);
     }
 
@@ -173,7 +183,7 @@ class Subscription extends Model
      */
     public function renew(): void
     {
-        if (!$this->canRenew()) {
+        if (! $this->canRenew()) {
             throw new \InvalidArgumentException('Cet abonnement ne peut pas être renouvelé.');
         }
 
@@ -184,7 +194,7 @@ class Subscription extends Model
     /**
      * Annule l'abonnement
      */
-    public function cancel(string $reason = null): void
+    public function cancel(?string $reason = null): void
     {
         if ($this->status->isFinal()) {
             throw new \InvalidArgumentException('Cet abonnement est déjà terminé.');

@@ -4,15 +4,19 @@
  * Modèle représentant une facture d'abonnement
  * Gère la facturation récurrente
  */
+
 namespace App\Domain\Subscription\Models;
 
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\InvoiceStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SubscriptionInvoice extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -34,7 +38,7 @@ class SubscriptionInvoice extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
         'status' => InvoiceStatus::class,
         'period_start' => 'datetime',
         'period_end' => 'datetime',
@@ -45,6 +49,8 @@ class SubscriptionInvoice extends Model
 
     /**
      * Relation : La facture appartient à un abonnement
+     *
+     * @return BelongsTo<Subscription, $this>
      */
     public function subscription(): BelongsTo
     {
@@ -53,6 +59,8 @@ class SubscriptionInvoice extends Model
 
     /**
      * Relation : La facture est liée à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {
@@ -157,5 +165,10 @@ class SubscriptionInvoice extends Model
     public function scopeForSubscription($query, int $subscriptionId)
     {
         return $query->where('subscription_id', $subscriptionId);
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'subscription';
     }
 }

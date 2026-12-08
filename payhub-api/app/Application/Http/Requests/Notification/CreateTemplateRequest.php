@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la création d'un template
  */
+
 namespace App\Application\Http\Requests\Notification;
 
 use App\Shared\Enums\NotificationChannel;

@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Domain\Identity\Models\User;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Merchant\Models\CompanySetting;
 use App\Shared\Enums\CompanyStatus;
@@ -64,9 +63,9 @@ class CompanySeeder extends Seeder
                     'uuid' => (string) Str::uuid(),
                     'name' => $data['name'],
                     'email' => $data['email'],
-                    'phone' => "+123456789" . ($index + 1),
+                    'phone' => '+123456789'.($index + 1),
                     'country' => $data['country'],
-                    'website' => "https://" . Str::slug($data['name']) . ".com",
+                    'website' => 'https://'.Str::slug($data['name']).'.com',
                     'default_currency' => 'EUR',
                     'timezone' => 'Europe/Paris',
                     'status' => CompanyStatus::ACTIVE->value,

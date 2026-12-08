@@ -2,14 +2,19 @@
 
 namespace App\Domain\Audit\Policies;
 
-use App\Domain\Identity\Models\User;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Identity\Models\User;
 use App\Shared\Enums\PermissionEnum;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class AuditPolicy
 {
     use HandlesAuthorization;
+
+    public function before(User $user, string $ability): ?bool
+    {
+        return $user->isPlatformAdmin() ? true : null;
+    }
 
     public function viewAny(User $user): bool
     {
@@ -18,11 +23,8 @@ class AuditPolicy
 
     public function view(User $user, AuditLog $log): bool
     {
-        if ($user->role?->name === 'super_admin') {
-            return true;
-        }
 
-        if ($user->company_id === $log->company_id) {
+        if ($user->belongsToCompany($log->company_id)) {
             return $user->hasPermission(PermissionEnum::VIEW_AUDIT_LOGS->value);
         }
 

@@ -4,11 +4,15 @@
  * Modèle représentant un client d'une entreprise
  * Gère les informations des clients qui effectuent des paiements
  */
+
 namespace App\Domain\Customer\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Shared\Enums\CustomerStatus;
+use App\Shared\Tenancy\BelongsToCompany;
+use Database\Factories\CustomerFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,7 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Customer extends Model
 {
-    use SoftDeletes;
+    use BelongsToCompany, HasFactory, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -46,6 +50,8 @@ class Customer extends Model
 
     /**
      * Relation : Le client appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -54,10 +60,13 @@ class Customer extends Model
 
     /**
      * Relation : Le client a plusieurs paiements
+     *
+     * @return HasMany<Payment, $this>
      */
     public function payments(): HasMany
     {
-        return $this->hasMany(Payment::class, 'customer_email', 'email');
+        return $this->hasMany(Payment::class, 'customer_email', 'email')
+            ->where('payments.company_id', (int) $this->company_id);
     }
 
     /**
@@ -65,7 +74,7 @@ class Customer extends Model
      */
     public function getFullNameAttribute(): string
     {
-        return trim($this->first_name . ' ' . $this->last_name);
+        return trim($this->first_name.' '.$this->last_name);
     }
 
     /**
@@ -119,11 +128,30 @@ class Customer extends Model
     /**
      * Récupère le montant total des paiements du client
      */
-    public function getTotalSpentAttribute(): float
+    public function getTotalSpentAttribute(): int
+    {
+        $currency = (string) ($this->company->default_currency ?? 'EUR');
+
+        return (int) $this->payments()
+            ->where('status', 'success')
+            ->where('currency', $currency)
+            ->sum('amount');
+    }
+
+    /**
+     * Total dépensé agrégé par devise en SQL (jamais de somme BIF + USD).
+     *
+     * @return array<string, int>
+     */
+    public function getTotalSpentByCurrencyAttribute(): array
     {
         return $this->payments()
             ->where('status', 'success')
-            ->sum('amount');
+            ->selectRaw('currency, SUM(amount) as total_minor')
+            ->groupBy('currency')
+            ->pluck('total_minor', 'currency')
+            ->map(fn ($total): int => (int) $total)
+            ->all();
     }
 
     /**
@@ -178,5 +206,13 @@ class Customer extends Model
             ->orWhere('last_name', 'LIKE', "%{$search}%")
             ->orWhere('email', 'LIKE', "%{$search}%")
             ->orWhere('phone', 'LIKE', "%{$search}%");
+    }
+
+    /**
+     * Résout la factory associée (modèles hors App\Models).
+     */
+    protected static function newFactory(): CustomerFactory
+    {
+        return CustomerFactory::new();
     }
 }
