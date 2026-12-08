@@ -2,7 +2,7 @@
 
 PayHub est une API REST **multi-tenant** qui permet à des entreprises (marchands, plateformes SaaS) d'accepter des paiements via plusieurs prestataires de paiement (Mobile Money — Lumicash, Ecocash, Orange Money, M-Pesa, MTN — et PSP internationaux comme Stripe) derrière **une seule API**, avec clés d'API par environnement, webhooks, portefeuille marchand, remboursements, frais et piste d'audit.
 
-> **État du projet** : **M0 (socle & CI)**, **M1 (sécurité, RBAC & isolation multi-tenant)**, **M2 (montants entiers, wallet atomique, ledger en partie double & idempotence)**, **M3 (moteur de paiement de bout en bout, drivers PSP, webhooks entrants/sortants, remboursements PSP & tâches planifiées)** et **M4 (OpenAPI complet, kit Postman, Makefile & démonstration sandbox)** sont **livrés et vérifiés** (**179 tests / 1 509 assertions**, Pint + PHPStan niv. 5 à 0 erreur, couverture ≥ 80 % sur `Domain/{Payment,Wallet,Ledger,Identity}`, 75 opérations documentées et vérifiées par contrat). Prochain jalon : **M5** (staging → production & exploitation), selon [`docs/Plan-de-correction-et-mise-en-marche.md`](docs/Plan-de-correction-et-mise-en-marche.md). **Ne pas brancher de fonds réels en production avant la clôture de M5.**
+> **État du projet** : **M0 (socle & CI)**, **M1 (sécurité, RBAC & isolation multi-tenant)**, **M2 (montants entiers, wallet atomique, ledger en partie double & idempotence)**, **M3 (moteur de paiement de bout en bout, drivers PSP, webhooks entrants/sortants, remboursements PSP & tâches planifiées)**, **M4 (OpenAPI complet, kit Postman, Makefile & démonstration sandbox)** et **M5 (console marchande Blade + Alpine, 19 écrans, Bearer en mémoire)** sont **livrés et vérifiés** (**182 tests / 1 530+ assertions**, Pint + PHPStan niv. 5 à 0 erreur, couverture ≥ 80 % sur `Domain/{Payment,Wallet,Ledger,Identity}`, 75 opérations documentées et vérifiées par contrat). Prochain jalon : **M6** (staging → production & exploitation), selon [`docs/Plan-de-correction-et-mise-en-marche.md`](docs/Plan-de-correction-et-mise-en-marche.md). **Ne pas brancher de fonds réels en production avant la clôture de M6.**
 
 ---
 
@@ -19,6 +19,7 @@ PayHub est une API REST **multi-tenant** qui permet à des entreprises (marchand
 - [Montants, wallet, ledger & idempotence (M2)](#montants-wallet-ledger--idempotence-m2)
 - [Moteur de paiement & intégrations PSP (M3)](#moteur-de-paiement--intégrations-psp-m3)
 - [Documentation OpenAPI, DX & démonstration (M4)](#documentation-openapi-dx--démonstration-m4)
+- [Console marchande (M5)](#console-marchande-m5)
 - [Guide d'installation](docs/Guide-installation.md)
 - [Qualité, tests et CI](#qualité-tests-et-ci)
 - [Commandes utiles](#commandes-utiles)
@@ -347,6 +348,31 @@ Enchaîne sans réseau : entreprise de démonstration → clés `pk_test_`/`sk_t
 
 ---
 
+## Console marchande (M5)
+
+Les marchands disposent d'une **console web complète** servie par la même application : Blade rend les coquilles, Alpine.js charge les données depuis `/api/v1` avec un **Bearer token gardé en mémoire** (refresh token en `sessionStorage`). Aucun serveur Node n'est nécessaire en production — seuls les assets sont compilés par Vite.
+
+```bash
+cd payhub-api
+npm install && npm run build     # assets (public/build, non versionné)
+php artisan serve                # http://localhost:8000/console
+```
+
+**19 écrans** couvrent tous les domaines de l'API : connexion / inscription / mot de passe oublié, tableau de bord, paiements (+ détail, création, annulation), remboursements, abonnements & factures, portefeuille (+ transactions, gel/dégel), grand livre (+ balance, annulation), rapports (génération et export CSV/JSON), clés API (rotation, révocation), webhooks (livraisons, rejeu), fournisseurs & frais (santé, simulateur), équipe & rôles (invitations, permissions), notifications, journal d'audit (export), paramètres entreprise et profil.
+
+| Garantie | Implémentation |
+|---|---|
+| Aucun jeton persisté | Jeton d'accès en mémoire, refresh token en `sessionStorage`, un seul rafraîchissement concurrent |
+| Isolation multi-tenant | En-tête `X-Company-Id`, bascule d'entreprise depuis le profil |
+| Permissions | `GET /auth/me` → `meta.permissions` : entrées de navigation et boutons masqués, 403 explicite |
+| Enveloppe d'erreurs | `{success, message, errors, request_id}` restituée dans les toasts |
+| Montants | Entiers en unités mineures + `*_formatted` |
+| Durcissement | Routes `GET` uniquement, `X-Frame-Options: DENY`, `Cache-Control: no-store`, aucun secret dans le HTML |
+
+Variables : `PAYHUB_CONSOLE_ENABLED`, `VITE_API_URL`, `PAYHUB_SUPPORT_EMAIL` (voir [`docs/Guide-installation.md`](docs/Guide-installation.md#10-console-marchande-blade--alpine)). Détail du jalon : [`docs/Jalon-M5-recapitulatif.md`](docs/Jalon-M5-recapitulatif.md).
+
+---
+
 ## Qualité, tests et CI
 
 ```bash
@@ -426,6 +452,7 @@ Les identifiants PSP par entreprise (`provider_credentials`) sont stockés chiff
 │   ├── Plan-de-correction-et-mise-en-marche.md   # Plan directeur D1–D5, jalons M0–M5, critères DoD et Go-Live
 │   ├── Jalon-M3-recapitulatif.md                 # Livrables, preuves de recette et dette assumée du jalon M3
 │   ├── Jalon-M4-recapitulatif.md                 # OpenAPI, kit Postman, DX et démonstration (M4)
+│   ├── Jalon-M5-recapitulatif.md                 # Console marchande Blade + Alpine (M5)
 │   └── postman/                                  # Collection + environnements générés depuis OpenAPI
 ├── payhub-api/                       # Application Laravel 12 (voir payhub-api/README.md)
 │   ├── app/                          # Application / Domain / Shared

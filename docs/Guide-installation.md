@@ -17,7 +17,7 @@
 7. [Démarrage, worker et planificateur](#7-démarrage-worker-et-planificateur)
 8. [Vérification de l'installation](#8-vérification-de-linstallation)
 9. [Premiers appels API de bout en bout](#9-premiers-appels-api-de-bout-en-bout)
-10. [Frontend (SPA) — préparation](#10-frontend-spa--préparation)
+10. [Console marchande (Blade + Alpine)](#10-console-marchande-blade--alpine)
 11. [Mise en production (checklist)](#11-mise-en-production-checklist)
 12. [Dépannage](#12-dépannage)
 13. [Désinstallation / remise à zéro](#13-désinstallation--remise-à-zéro)
@@ -33,7 +33,7 @@
 | PHP | **8.2** (CI et Docker : 8.3) | ✅ | Extensions ci-dessous |
 | Composer | 2.x | ✅ | `composer install` |
 | Base de données | SQLite 3 (dev) / **MySQL 8.0+** ou PostgreSQL 14+ | ✅ | MySQL 8 recommandé : contraintes `CHECK`, `ONLY_FULL_GROUP_BY` testés en CI |
-| Node.js | **20+** (testé 22) | ⚠️ | Uniquement pour le frontend (section 10) — l'API n'en a pas besoin |
+| Node.js | **20+** (testé 22) | ⚠️ | Uniquement pour compiler les assets de la console (section 10) — l'API n'en a pas besoin |
 | Redis | 7+ | Recommandé | Files d'attente webhooks en production (`QUEUE_CONNECTION=redis`) |
 | Docker + Compose v2 | 24+ | Optionnel | Installation « tout-en-un » (section 4) |
 | `make` | 3.8+ | Optionnel | Raccourcis : `make setup`, `make test`, … |
@@ -371,43 +371,92 @@ Documentation interactive : **`http://localhost:8000/api/documentation`** (gén�
 
 ---
 
-## 10. Frontend (SPA) — préparation
+## 10. Console marchande (Blade + Alpine)
 
-L'API est **prête pour un frontend découplé** ; le socle est en place côté backend.
+La console est **incluse dans l'application Laravel** : Blade rend les coquilles, Alpine.js charge les données depuis `/api/v1` avec un **Bearer token gardé en mémoire**. Elle n'a besoin d'aucun serveur Node.
+
+### 10.1 Installation
+
+```bash
+cd payhub-api
+npm install          # dev uniquement : Vite + Tailwind 4
+npm run build        # produit public/build/{manifest.json,assets/*}
+php artisan serve    # http://localhost:8000/console
+```
+
+`public/build` n'est pas versionné : **`npm run build` (ou une étape CI/CD équivalente) est obligatoire** avant la mise en service, sinon les écrans renvoient « Vite manifest not found ». Un build de production dure ~1 s et pèse ~200 kB (dont ~48 kB gzip de JS).
+
+### 10.2 Configuration
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `PAYHUB_CONSOLE_ENABLED` | `true` | Désactive complètement les routes `/console` |
+| `VITE_API_URL` | `$APP_URL/api/v1` | URL de l'API consommée par le navigateur (doit être joignable depuis le poste client) |
+| `PAYHUB_SUPPORT_EMAIL` | `support@payhub.example` | Adresse affichée dans les écrans d'aide |
+
+```dotenv
+APP_URL=https://api.mondomaine.com
+VITE_API_URL=https://api.mondomaine.com/api/v1
+PAYHUB_CONSOLE_ENABLED=true
+```
+
+> `APP_URL` et `VITE_API_URL` doivent être **la même origine** (ou l'API doit autoriser l'origine de la console via `CORS_ALLOWED_ORIGINS`), sinon le navigateur bloque les appels.
+
+### 10.3 Authentification
+
+| Point | Implémentation |
+|---|---|
+| Jeton d'accès | `POST /auth/login` → `data.tokens.access_token`, **conservé en mémoire** (jamais `localStorage`) |
+| Refresh token | `sessionStorage` (effacé à la fermeture de l'onglet), rotation sur `POST /auth/refresh` |
+| Expiration | Un seul rafraîchissement concurrent ; en cas d'échec → `/console/login?expired=1` |
+| Déconnexion | `POST /auth/logout` (révoque le jeton) puis purge locale |
+| Entreprise active | En-tête `X-Company-Id`, mémorisé par onglet ; bascule depuis « Mon profil » |
+| Permissions | `GET /auth/me` → `meta.permissions` / `meta.wildcard` pilotent la navigation et les boutons |
+
+### 10.4 Écrans
+
+| Domaine | URL | Endpoints principaux |
+|---|---|---|
+| Connexion / inscription / mot de passe oublié | `/console/login`, `/console/register`, `/console/mot-de-passe-oublie` | `/auth/*` |
+| Tableau de bord | `/console` | `/payments/stats`, `/reports/dashboard/company/{c}`, `/wallet/company/{c}` |
+| Paiements | `/console/paiements`, `/console/paiements/{id}` | `/payments`, `/payments/{id}`, `/payments/{id}/cancel` |
+| Remboursements | `/console/remboursements` | `/refunds/company/{c}`, `…/stats`, `…/{id}/process` |
+| Portefeuille | `/console/portefeuille` | `/wallet/company/{c}`, `…/{cur}/transactions`, `freeze`/`unfreeze` |
+| Grand livre | `/console/grand-livre` | `/ledger/company/{c}`, `/balance`, `…/{id}/void` |
+| Rapports | `/console/rapports` | `/reports/dashboard`, `/reports/daily`, `/reports/generate`, `…/cache/clean` |
+| Clés API | `/console/cles-api` | `/api-keys`, `…/{id}/rotate`, `DELETE /api-keys/{id}` |
+| Webhooks | `/console/webhooks` | `/webhooks/endpoints/company/{c}`, `…/deliveries/company/{c}`, `…/retry` |
+| Fournisseurs & frais | `/console/fournisseurs` | `/company/{c}/providers`, `/providers/available/company/{c}`, `/fees/company/{c}` |
+| Équipe & rôles | `/console/equipe` | `/users`, `/roles-permissions/*`, `/companies/{c}/invitations` |
+| Paramètres | `/console/parametres` | `/companies/{c}`, `/companies/{c}/settings` |
+| Notifications | `/console/notifications` | `/notifications/company/{c}`, `…/templates/company/{c}` |
+| Abonnements | `/console/abonnements` | `/subscriptions/company/{c}`, `…/stats`, `…/invoices` |
+| Journal d'audit | `/console/audit` | `/audit/company/{c}`, `…/critical`, `…/export` |
+| Mon profil | `/console/profil` | `/auth/me`, `/auth/password/change` |
+
+### 10.5 Contrats consommés
 
 | Point | État | Détail |
 |---|---|---|
-| CORS | ✅ | `config/cors.php` : origines via `FRONTEND_URL` / `SANCTUM_STATEFUL_DOMAINS` |
+| CORS | ✅ | `config/cors.php` : origines via `CORS_ALLOWED_ORIGINS` / `FRONTEND_URL` |
 | Auth | ✅ | `POST /auth/login` → `{ user, tokens: { access_token, refresh_token, expires_in } }` ; `Authorization: Bearer …` |
 | Isolation tenant | ✅ | En-tête `X-Company-Id` (membre vérifié via `company_users`) ou clés API serveur |
-| Erreurs | ✅ | Enveloppe `{ success: false, message, errors?, request_id }` (`422` validation, `403`, `409`) |
+| Erreurs | ✅ | Enveloppe `{ success: false, message, errors?, request_id }` (`422`, `403`, `409`) restituée dans les toasts |
 | Pagination | ✅ | `data` + `meta.{current_page,last_page,per_page,total}` |
-| Montants | ✅ | Entiers en unités mineures + `*_formatted` (affichage immédiat) |
+| Montants | ✅ | Entiers en unités mineures + `*_formatted` |
+| Sécurité des écrans | ✅ | Routes `GET` uniquement, `X-Frame-Options: DENY`, `Cache-Control: no-store`, aucun jeton dans le HTML |
 
-Écrans déjà servis par l'API :
+### 10.6 Dépannage
 
-| Écran | Endpoints |
-|---|---|
-| Tableau de bord | `GET /payments/stats`, `GET /reports/dashboard/company/{company}`, `GET /wallet/company/{company}` |
-| Paiements | `GET/POST /payments`, `GET /payments/{id}`, `POST /payments/{id}/cancel` |
-| Remboursements | `GET/POST /refunds/payment/{payment}`, `…/{refund}/process` |
-| Portefeuille | `GET /wallet/company/{company}/{currency}` + `/transactions`, `freeze`/`unfreeze` |
-| Grand livre | `GET /ledger/company/{company}` + `/balance` |
-| Webhooks | `GET/POST /webhooks/endpoints/company/{company}`, `GET /webhooks/deliveries/company/{company}`, `…/retry` |
-| Clés API | `POST /api-keys`, `…/{id}/rotate`, `DELETE /api-keys/{id}` |
-| Équipe & rôles | `/users`, `/roles-permissions/*`, `POST /companies/{company}/invitations` |
-| Paramètres | `GET/PUT /companies/{company}/settings` |
+| Symptôme | Cause | Correction |
+|---|---|---|
+| `Vite manifest not found` | `public/build` absent | `npm run build` |
+| Écran vide, requêtes en `401` | Jeton expiré et refresh invalide | Reconnexion via `/console/login` |
+| `Network Error` / CORS | `VITE_API_URL` sur une autre origine non autorisée | Aligner `VITE_API_URL` et `CORS_ALLOWED_ORIGINS` |
+| Boutons d'action absents | Permissions du rôle | Vérifier `GET /auth/me` → `meta.permissions` |
+| Données d'une autre entreprise | `X-Company-Id` obsolète | Basculer l'entreprise depuis « Mon profil » |
 
-Préparer le `.env` de l'API pour le frontend :
-
-```dotenv
-FRONTEND_URL=http://localhost:5173
-SANCTUM_STATEFUL_DOMAINS=localhost:5173,127.0.0.1:5173
-SESSION_DOMAIN=localhost
-CORS_ALLOWED_ORIGINS=http://localhost:5173
-```
-
-> Le détail (choix de stack, maquettes, pages, client API typé et tests) fait l'objet du livrable **frontend** à venir ; ce guide couvre l'installation et les contrats à consommer.
+> Détail du jalon : [`Jalon-M5-recapitulatif.md`](Jalon-M5-recapitulatif.md).
 
 ---
 

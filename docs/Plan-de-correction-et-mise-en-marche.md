@@ -2,7 +2,7 @@
 
 > **Branche de référence :** `arena/5dc99510-payhub` (base : `migration` @ `9ea60e0`)
 > **Périmètre :** `payhub-api` (Laravel 12 / PHP 8.2+ — 188 routes `api/v1`, 45 tables, classes `App\` PSR-4 strictes)
-> **Avancement :** M0 ✅ · M1 ✅ · M2 ✅ · M3 ✅ · M4 ✅ · prochain jalon : **M5** (staging → production & exploitation)
+> **Avancement :** M0 ✅ · M1 ✅ · M2 ✅ · M3 ✅ · M4 ✅ · M5 ✅ · prochain jalon : **M6** (staging → production & exploitation)
 > **Objectif :** faire passer PayHub d'un squelette non démarrable à une plateforme **exécutable en local en une commande**, **sécurisée**, **financièrement fiable**, avec **un parcours de paiement complet de bout en bout en sandbox**, puis prête pour un **pilote en production**.
 
 ---
@@ -22,16 +22,16 @@
 | # | Sujet | Problème actuel | Décision recommandée |
 |---|---|---|---|
 | **D1** | **Rôles & permissions (RBAC)** | Conflit entre `spatie/laravel-permission` (middleware `permission:*` → `hasPermissionTo()`) et les modèles maison (`roles`, `role_permissions`, `User::hasPermission()`). | **Conserver le RBAC maison adapté au multi-tenant**, retirer `spatie/laravel-permission` (ou ne plus utiliser ses middlewares) et créer un middleware `permission` natif qui vérifie le rôle de l'utilisateur **dans l'entreprise courante** (`company_users.role_id`). |
-| **D2** | **Contexte Multi-Tenant** | `company_id` lu depuis le body/query (`PaymentController`) ; double source `users.company_id`/`users.role_id` et pivot `company_users`. | **`company_users` = source de vérité** pour les humains. Deux guards distincts :<br>• `sanctum` (humains / futur dashboard) : entreprise courante résolue via en-tête `X-Company-Id` (ou entreprise unique), validée contre `company_users`.<br>• `api-key` (serveurs marchands) : `X-PUBLIC-KEY` + `X-SECRET-KEY` résolvent directement le `Company` et ses permissions.<br>**Interdiction** de faire confiance à `company_id` fourni dans le corps d'une requête métier. |
+| **D2** | **Contexte Multi-Tenant** | `company_id` lu depuis le body/query (`PaymentController`) ; double source `users.company_id`/`users.role_id` et pivot `company_users`. | **`company_users` = source de vérité** pour les humains. Deux guards distincts :<br>• `sanctum` (humains / console marchande) : entreprise courante résolue via en-tête `X-Company-Id` (ou entreprise unique), validée contre `company_users`.<br>• `api-key` (serveurs marchands) : `X-PUBLIC-KEY` + `X-SECRET-KEY` résolvent directement le `Company` et ses permissions.<br>**Interdiction** de faire confiance à `company_id` fourni dans le corps d'une requête métier. |
 | **D3** | **Représentation monétaire** | `float $amount` partout + `decimal(15,2)` incompatible avec le **BIF** (0 décimale) et sujet aux erreurs IEEE 754. | **Entiers en unité mineure** (`bigInteger` `amount`, `fee`, `net_amount`, `balance`) + table/enum d'exposants ISO (`BIF` = 0, `XOF`/`XAF`/`JPY` = 0, `EUR`/`USD` = 2). Calculs de pourcentages via `bcmath` (déjà dans le Dockerfile) ou `brick/math`. Taux de frais en `decimal(8,4)`. |
 | **D4** | **Migrations & dumps SQL** | 3 dumps SQL (`databse.sql`, `database_v2.sql`, `database_v3.sql`) en parallèle des migrations ; `users.role_id` NOT NULL alors que `register()` passe `null`. | Aucune production n'existant encore : **consolider les migrations initiales** sur la branche `migration`, remplacer les colonnes `->enum()` par `->string()` (portabilité SQLite/MySQL et évolutivité des statuts via Enums PHP), déplacer les dumps SQL vers `docs/legacy/` (ou les supprimer). |
 | **D5** | **Périmètre du MVP** | 31 modules planifiés, beaucoup de coquilles vides. | **MVP** : Auth, Entreprises, Clés API, Config PSP, Paiements, Webhooks entrants/sortants, Wallet + Ledger, Frais, Remboursements, OpenAPI.<br>**Lot 2 (après pilote)** : 2FA TOTP complet, Payouts réels, Abonnements récurrents, Split payments, Moteur de fraude avancé, Exports PDF. |
 
 ---
 
-## 3. Feuille de route en 6 jalons (M0 → M5)
+## 3. Feuille de route en 7 jalons (M0 → M6)
 
-Estimations exprimées en **jours-homme (jh)** pour un développeur confirmé Laravel (ordre de grandeur : **~32–38 jh**, soit **~4 semaines à 2 développeurs** ou **~7 semaines en solo**).
+Estimations exprimées en **jours-homme (jh)** pour un développeur confirmé Laravel (ordre de grandeur : **~38 jh**, soit **~5 semaines à 2 développeurs** ou **~8 semaines en solo**).
 
 ---
 
@@ -318,7 +318,35 @@ Test Feature de bout en bout (`PaymentEndToEndTest`) vert et reproductible :
 
 ---
 
-### M5 — Mise en staging, production & exploitation (5 jh)
+### M5 — Console marchande (frontend Blade + Alpine) (6 jh) — ✅ **LIVRÉ**
+
+**Objectif :** donner aux marchands une interface web complète pour exploiter l'API sans écrire de code : aucun domaine de l'API ne doit rester inaccessible depuis un écran.
+
+#### Tâches
+- [x] **Socle de la console**
+  - Shell Blade (`console.layouts.{base,app}`) + Alpine.js (aucune SPA, aucun routeur client) ; assets compilés par **Vite/Tailwind 4** (`npm run build`, `public/build`).
+  - Client JS (`resources/js/console/{api,format,store,resources}.js`) : **Bearer token en mémoire** (jamais `localStorage`), refresh token en `sessionStorage`, en-tête `X-Company-Id`, file d'attente d'un seul rafraîchissement concurrent, redirection vers `/console/login?expired=1` sur 401 non récupérable.
+  - Enveloppe d'erreurs `{success,message,errors,request_id}` dépliée dans les toasts ; montants en **unités mineures + `*_formatted`** ; pagination `meta{current_page,last_page,per_page,total}`.
+  - Permissions `permission:*` issues de `GET /auth/me` (`meta.permissions`, `meta.wildcard`) : entrées de navigation et boutons d'action masqués, 403 traité comme un refus explicite.
+  - 19 routes `GET` uniquement (`routes/web.php`, préfixe `/console`, middleware `ConsoleShell` : `X-Frame-Options: DENY`, `nosniff`, `no-store`) ; désactivation par `PAYHUB_CONSOLE_ENABLED=false`.
+- [x] **Écrans livrés (19)**
+  - Authentification : `login`, `register` (onboarding marchand), `mot-de-passe-oublie`.
+  - Pilotage : tableau de bord (volumes, taux de succès, dernières transactions, alertes fraude).
+  - Encaissement : paiements (filtres, stats, création, annulation) + détail paiement (remboursements liés, actions) ; remboursements ; abonnements & factures.
+  - Finance : portefeuille multi-devises (+ transactions, gel/dégel) ; grand livre (+ balance, annulation d'écriture) ; rapports (tableau de bord, résumés journaliers, génération/export CSV-JSON, purge de cache).
+  - Développement : clés API (création, rotation, révocation, secret affiché une seule fois) ; webhooks (endpoints, activation, livraisons, rejeu) ; fournisseurs & frais (activation, fournisseur par défaut, test de santé, simulateur de frais).
+  - Organisation : équipe & rôles (membres, blocage, invitations, matrice des permissions) ; notifications (journal, rejeu, modèles) ; journal d'audit (filtres, actions critiques, export) ; paramètres entreprise ; profil (mot de passe, entreprises accessibles, déconnexion).
+
+#### Critères de sortie (DoD)
+- ✅ Les 19 écrans rendent `200` sans erreur Blade, sans secret ni jeton dans le HTML.
+- ✅ Chaque écran appelle les endpoints attendus (`/company/{id}` renseigné, jamais `null`) et initialise Alpine sans erreur.
+- ✅ CI verte (Pint, PHPStan 5, tests SQLite + MySQL, garde-fou routes).
+
+> 📄 Récapitulatif détaillé du jalon : [`Jalon-M5-recapitulatif.md`](Jalon-M5-recapitulatif.md). CI verte : run [`48094188759`](https://github.com/Mutimanwa/PayHub/actions/runs/48094188759).
+
+---
+
+### M6 — Mise en staging, production & exploitation (5 jh)
 
 **Objectif :** exploiter PayHub en staging puis ouvrir un pilote production maîtrisé avec 1 à 3 marchands.
 
@@ -342,7 +370,7 @@ Test Feature de bout en bout (`PaymentEndToEndTest`) vert et reproductible :
     ```
 - [ ] **Durcissement & conformité**
   - Rate limiting global (`api`), par IP sur `auth/*`, par clé API (`api_keys.rate_limit`).
-  - CORS restreint aux origines connues (checkout hébergé / futur dashboard) — **pas de `*` avec credentials**.
+  - CORS restreint aux origines connues (checkout hébergé / console marchande) — **pas de `*` avec credentials**.
   - Masquage des données personnelles dans les logs (`customer_email`, `customer_phone`, IP tronquée selon politique de rétention) ; **ne jamais transiter par des données de carte brutes** (utiliser des pages hébergées / tokens PSP pour rester hors périmètre PCI-DSS lourd).
   - Sauvegardes MySQL quotidiennes chiffrées hors site + binlogs (PITR) ; **effectuer un test de restauration réel** avant Go-Live.
   - Journal d'audit en écriture seule (pas d'`update`/`delete` applicatif sur `audit_logs`).
@@ -359,6 +387,7 @@ Test Feature de bout en bout (`PaymentEndToEndTest`) vert et reproductible :
   - Rédiger `docs/RUNBOOK.md` : procédure de déploiement zero-downtime, rollback, `queue:restart`, rejeu de webhooks, réponse à incident PSP indisponible, rotation des clés.
 
 #### Critères de sortie (DoD)
+- La console marchande (M5) est servie en HTTPS derrière le même reverse proxy, avec `PAYHUB_CONSOLE_ENABLED=true` et `VITE_API_URL` pointant sur le domaine public.
 - Checklist Go-Live (section 7) intégralement cochée.
 - Test de restauration de sauvegarde réussi et chronométré.
 - Paiement réel de faible montant (`sk_live`) effectué puis remboursé par un marchand pilote, avec réconciliation à 0 écart.
@@ -374,17 +403,18 @@ Test Feature de bout en bout (`PaymentEndToEndTest`) vert et reproductible :
 | **M2** | `Money` entier, `lockForUpdate`, idempotence, ledger partie double | 5 jh | Tests de concurrence et d'équilibre comptable verts |
 | **M3** | `PaymentGatewayInterface`, driver `fake` + 1 PSP réel sandbox, jobs webhooks, refunds | 10 jh | Paiement → webhook → wallet → webhook marchand → refund E2E |
 | **M4** | OpenAPI, README, scripts, Docker Compose multi-services, kit Postman + démo | 4 jh | Onboarding dev / marchand en < 10 min |
-| **M5** | Staging → Prod, workers/scheduler, sauvegardes, Sentry, réconciliation, runbook | 5 jh | Pilote production avec 1–3 marchands |
-| **Total** | | **32 jh** | **~4 semaines à 2 devs / ~7 semaines en solo** |
+| **M5** | Console marchande Blade + Alpine : 19 écrans, Bearer en mémoire, permissions | 6 jh | Console complète sur tous les domaines de l'API |
+| **M6** | Staging → Prod, workers/scheduler, sauvegardes, Sentry, réconciliation, runbook | 5 jh | Pilote production avec 1–3 marchands |
+| **Total** | | **38 jh** | **~5 semaines à 2 devs / ~8 semaines en solo** |
 
 **Parallélisation possible à 2 développeurs :**
-- **Dev 1 (Core & Infra)** : M0 (bootstrap/CI/Docker) → M2 (Money/Wallet/Ledger) → M5 (Runtime/Observabilité).
-- **Dev 2 (Sécurité & PSP)** : M0 (factories/seeders/tests) → M1 (Tenant/RBAC/API Keys) → M3 (Drivers PSP/Webhooks) → M4 (OpenAPI/Postman).
+- **Dev 1 (Core & Infra)** : M0 (bootstrap/CI/Docker) → M2 (Money/Wallet/Ledger) → M6 (Runtime/Observabilité).
+- **Dev 2 (Sécurité & PSP)** : M0 (factories/seeders/tests) → M1 (Tenant/RBAC/API Keys) → M3 (Drivers PSP/Webhooks) → M4 (OpenAPI/Postman) → M5 (Console marchande).
 - Dès le jour 1 : lancer en parallèle les démarches administratives pour obtenir les **accès sandbox Orange Money / Lumicash** (souvent le chemin critique externe).
 
 ---
 
-## 5. Backlog technique initial (tickets M0 à M4 — soldés)
+## 5. Backlog technique initial (tickets M0 à M5 — soldés)
 
 | Fichier / Dossier | Problème constaté | Correction attendue | Jalon |
 |---|---|---|---|
@@ -410,7 +440,7 @@ Test Feature de bout en bout (`PaymentEndToEndTest`) vert et reproductible :
 | `PaymentEngineService.php` | Idempotence lève 422, pas d'index unique, appels PSP en TODO | `UNIQUE(company_id, idempotency_key)` + retour 200 + `ProviderManager` | M2/M3 |
 | `LedgerService.php` | Non appelé par `WalletService`, simple entrée, `->get()` en mémoire | Partie double transactionnelle + agrégats SQL | M2 |
 | `app/Application/Http/Controllers/*` | 0 annotation OpenAPI | Attributs `#[OA\...]` sur le MVP | M4 |
-| `Dockerfile` / `docker-compose.yml` | `artisan serve`, secrets `root/root`, pas de worker/scheduler | Multi-stage + `app`/`queue`/`scheduler` + healthchecks | M4/M5 |
+| `Dockerfile` / `docker-compose.yml` | `artisan serve`, secrets `root/root`, pas de worker/scheduler | Multi-stage + `app`/`queue`/`scheduler` + healthchecks | M4/M6 |
 
 ---
 
@@ -509,7 +539,7 @@ curl -sS "$BASE/auth/me" -H "Authorization: Bearer $TOKEN" -H "Accept: applicati
 
 > **Contrat actuel (depuis M1 & M2) :** `company_id` n'est **jamais** requis dans le corps (il est résolu par le guard `api-key` ou Sanctum + `X-Company-Id`). `amount` est un **entier strict en unités mineures** (`10000` BIF = 10 000 BIF ; `1050` USD = 10,50 USD) : les flottants (`100.0`), chaînes et `amount <= 0` renvoient `422`. `Idempotency-Key` est obligatoire : première requête → `201`, rejeu identique → `200` + `Idempotent-Replay: true`, même clé avec un autre payload → `409`. Le paiement exige un `CompanyProvider` actif dont le `mode` correspond à l'environnement de la clé (`test` ↔ `sandbox`, `live` ↔ `production`).
 
-### 6.4 Mode C — Déploiement Staging / Production (cible M5)
+### 6.4 Mode C — Déploiement Staging / Production (cible M6)
 
 ```bash
 # Exécuté par la pipeline CD sur la cible (après backup automatique)
@@ -567,6 +597,6 @@ Pour du **zero-downtime** complet (recommandé dès le pilote) : déploiement pa
 |---|---|---|
 | Délais d'obtention des accès sandbox Orange Money / Lumicash | Bloque M3 sur les PSP locaux | Lancer les demandes dès J1 ; valider toute la chaîne avec le driver `fake` + Stripe sandbox en attendant |
 | Perte ou rotation sauvage de `APP_KEY` | Credentials PSP illisibles (`encrypted` casts) | Coffre-fort de secrets + procédure de ré-encryptage contrôlée ; sauvegarde hors site |
-| Double crédit lors d'un webhook rejoué / concurrentiel | Perte financière directe | `lockForUpdate()` + unicité `(payment_id, type)` + idempotence `confirmPayment` (M2) + réconciliation (M5) |
-| Réutilisation de `php artisan serve` en production | Indisponibilité / fuite mémoire sous charge | PHP-FPM + Nginx ou FrankenPHP derrière reverse proxy, workers supervisés (M5) |
+| Double crédit lors d'un webhook rejoué / concurrentiel | Perte financière directe | `lockForUpdate()` + unicité `(payment_id, type)` + idempotence `confirmPayment` (M2) + réconciliation (M6) |
+| Réutilisation de `php artisan serve` en production | Indisponibilité / fuite mémoire sous charge | PHP-FPM + Nginx ou FrankenPHP derrière reverse proxy, workers supervisés (M6) |
 | Divergence documentation ↔ code | Intégrations marchands cassées | Validation OpenAPI en CI + tests Feature alignés sur `/api/v1` (M0/M4) |
