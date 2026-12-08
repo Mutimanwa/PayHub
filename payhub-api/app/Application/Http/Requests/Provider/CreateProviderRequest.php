@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la création d'un fournisseur
  */
+
 namespace App\Application\Http\Requests\Provider;
 
 use App\Shared\Enums\ProviderStatus;

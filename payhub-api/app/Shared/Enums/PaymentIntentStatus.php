@@ -3,6 +3,7 @@
 /**
  * Statuts possibles pour une intention de paiement
  */
+
 namespace App\Shared\Enums;
 
 enum PaymentIntentStatus: string
@@ -19,7 +20,7 @@ enum PaymentIntentStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::CREATED => 'Créée',
             self::PENDING => 'En attente',
             self::PROCESSING => 'En traitement',

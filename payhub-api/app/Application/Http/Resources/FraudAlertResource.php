@@ -3,11 +3,16 @@
 /**
  * Resource pour les alertes de fraude
  */
+
 namespace App\Application\Http\Resources;
 
+use App\Domain\Fraud\Models\FraudAlert;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin FraudAlert
+ */
 class FraudAlertResource extends JsonResource
 {
     public function toArray(Request $request): array

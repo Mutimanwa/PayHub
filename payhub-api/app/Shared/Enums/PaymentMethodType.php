@@ -3,6 +3,7 @@
 /**
  * Types de méthodes de paiement
  */
+
 namespace App\Shared\Enums;
 
 enum PaymentMethodType: string
@@ -15,7 +16,7 @@ enum PaymentMethodType: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::CARD => 'Carte bancaire',
             self::MOBILE_MONEY => 'Mobile Money',
             self::BANK => 'Virement bancaire',
@@ -26,7 +27,7 @@ enum PaymentMethodType: string
 
     public function requiresRedirect(): bool
     {
-        return match($this) {
+        return match ($this) {
             self::CARD, self::BANK, self::MOBILE_MONEY => true,
             default => false,
         };

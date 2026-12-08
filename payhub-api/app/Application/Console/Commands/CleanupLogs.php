@@ -2,36 +2,71 @@
 
 namespace App\Application\Console\Commands;
 
-use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Monitoring\Models\ApiRequest;
 use App\Domain\Provider\Models\ProviderLog;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 
 class CleanupLogs extends Command
 {
-    protected $signature = 'payhub:cleanup-logs {--days=30}';
-    protected $description = 'Clean up old logs';
+    protected $signature = 'payhub:cleanup-logs {--days=90 : Ancienneté minimale en jours} {--chunk=5000 : Taille des lots de suppression}';
 
-    public function handle(): void
+    protected $description = 'Purge les journaux techniques expirés api_requests / provider_logs (audit_logs append-only préservés)';
+
+    public function handle(): int
     {
-        $days = (int) $this->option('days');
+        $days = max(1, (int) $this->option('days'));
+        $chunk = min(50_000, max(100, (int) $this->option('chunk')));
         $date = Carbon::now()->subDays($days);
 
-        $this->info('Cleaning up logs older than ' . $days . ' days...');
+        $this->info("Nettoyage des journaux techniques antérieurs au {$date->toDateString()} ({$days} jours)...");
 
-        // Nettoyer les logs d'audit
-        $auditCount = AuditLog::where('created_at', '<', $date)->delete();
-        $this->info('Deleted ' . $auditCount . ' audit logs');
+        // Sans contexte HTTP, le scope global BelongsToCompany doit être levé explicitement.
+        $apiCount = $this->deleteInChunks(ApiRequest::withoutTenancy()->where('created_at', '<', $date)->toBase(), $chunk);
+        $this->info("{$apiCount} journaux de requêtes API supprimés.");
 
-        // Nettoyer les logs API
-        $apiCount = ApiRequest::where('created_at', '<', $date)->delete();
-        $this->info('Deleted ' . $apiCount . ' API logs');
+        $providerCount = $this->deleteInChunks(ProviderLog::withoutTenancy()->where('created_at', '<', $date)->toBase(), $chunk);
+        $this->info("{$providerCount} journaux fournisseurs supprimés.");
 
-        // Nettoyer les logs fournisseurs
-        $providerCount = ProviderLog::where('created_at', '<', $date)->delete();
-        $this->info('Deleted ' . $providerCount . ' provider logs');
+        $this->info('Journaux d\'audit préservés (append-only). Nettoyage terminé.');
 
-        $this->info('Cleanup completed!');
+        return self::SUCCESS;
+    }
+
+    private function deleteInChunks(Builder $query, int $chunk): int
+    {
+        if (! is_string($query->from)) {
+            throw new \LogicException('La purge par lots exige une table source explicite.');
+        }
+
+        $table = $query->from;
+        $total = 0;
+
+        // Portable SQLite / MySQL / PostgreSQL (DELETE … LIMIT non supporté partout) :
+        // sélection bornée par PK puis suppression par lot d'identifiants.
+        while (true) {
+            /** @var Collection<int, int|string> $ids */
+            $ids = (clone $query)->orderBy('id')->limit($chunk)->pluck('id');
+
+            if ($ids->isEmpty()) {
+                break;
+            }
+
+            $deleted = (int) $query->getConnection()
+                ->table($table)
+                ->whereIn('id', $ids->all())
+                ->delete();
+
+            $total += $deleted;
+
+            // Un lot incomplet signale la fin ; un DELETE sans effet évite toute boucle infinie.
+            if ($deleted === 0 || $ids->count() < $chunk) {
+                break;
+            }
+        }
+
+        return $total;
     }
 }

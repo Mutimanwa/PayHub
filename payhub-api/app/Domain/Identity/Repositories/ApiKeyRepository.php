@@ -4,10 +4,10 @@
  * Repository pour les clés API
  * Gère l'accès aux données des clés API
  */
+
 namespace App\Domain\Identity\Repositories;
 
 use App\Domain\Identity\Models\ApiKey;
-use App\Shared\Enums\ApiKeyStatus;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -34,7 +34,8 @@ class ApiKeyRepository
      */
     public function findByPublicKey(string $publicKey): ?ApiKey
     {
-        return ApiKey::where('public_key', $publicKey)->first();
+        // La résolution d'identité d'une clé ne doit jamais dépendre d'un tenant préexistant.
+        return ApiKey::withoutTenancy()->where('public_key', $publicKey)->first();
     }
 
     /**
@@ -62,7 +63,7 @@ class ApiKeyRepository
     {
         $apiKey->fill($data);
         $apiKey->save();
-        
+
         return $apiKey;
     }
 

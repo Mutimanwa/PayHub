@@ -3,6 +3,7 @@
 /**
  * Modèle représentant l'historique des statuts d'un fournisseur
  */
+
 namespace App\Domain\Provider\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -34,6 +35,8 @@ class ProviderStatusHistory extends Model
 
     /**
      * Relation : L'historique appartient à un fournisseur
+     *
+     * @return BelongsTo<Provider, $this>
      */
     public function provider(): BelongsTo
     {

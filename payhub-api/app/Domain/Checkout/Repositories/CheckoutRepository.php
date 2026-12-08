@@ -3,6 +3,7 @@
 /**
  * Repository pour les sessions de checkout
  */
+
 namespace App\Domain\Checkout\Repositories;
 
 use App\Domain\Checkout\Models\CheckoutSession;

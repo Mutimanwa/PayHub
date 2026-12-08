@@ -4,16 +4,23 @@
  * Modèle représentant un endpoint webhook d'un marchand
  * Où la plateforme envoie les notifications
  */
+
 namespace App\Domain\Webhook\Models;
 
 use App\Domain\Merchant\Models\Company;
-use App\Shared\Enums\WebhookEventType;
+use App\Domain\Webhook\Support\TimestampedHmacSignature;
+use App\Shared\Tenancy\BelongsToCompany;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Crypt;
 
 class MerchantWebhookEndpoint extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -43,6 +50,8 @@ class MerchantWebhookEndpoint extends Model
 
     /**
      * Relation : L'endpoint appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -51,6 +60,8 @@ class MerchantWebhookEndpoint extends Model
 
     /**
      * Relation : L'endpoint a plusieurs livraisons
+     *
+     * @return HasMany<MerchantWebhookDelivery, $this>
      */
     public function deliveries(): HasMany
     {
@@ -74,7 +85,13 @@ class MerchantWebhookEndpoint extends Model
             return true; // Tous les événements sont supportés
         }
 
-        return in_array($event, $this->events);
+        if (in_array('*', $this->events, true) || in_array($event, $this->events, true)) {
+            return true;
+        }
+
+        $prefix = explode('.', $event, 2)[0];
+
+        return $prefix !== '' && in_array($prefix.'.*', $this->events, true);
     }
 
     /**
@@ -82,20 +99,70 @@ class MerchantWebhookEndpoint extends Model
      */
     public function verifySignature(string $payload, string $signature): bool
     {
-        if (empty($this->secret)) {
-            return true; // Pas de secret configuré
+        if (empty($this->secret) || $signature === '') {
+            return false; // Un endpoint sans secret ne valide jamais une signature.
         }
 
         $expectedSignature = hash_hmac('sha256', $payload, $this->secret);
+
         return hash_equals($expectedSignature, $signature);
     }
 
     /**
-     * Génère une signature pour un payload
+     * Secret chiffré au repos pour les nouvelles écritures, rétrocompatible en lecture
+     * avec d'éventuels endpoints créés en clair avant M3.
+     *
+     * @return Attribute<string|null, string|null>
+     */
+    protected function secret(): Attribute
+    {
+        return Attribute::make(
+            get: static function (?string $value): ?string {
+                if ($value === null || $value === '' || ! str_starts_with($value, 'eyJpdiI6')) {
+                    return $value;
+                }
+
+                try {
+                    $decrypted = Crypt::decryptString($value);
+
+                    return is_string($decrypted) ? $decrypted : null;
+                } catch (DecryptException) {
+                    return null;
+                }
+            },
+            set: static fn (?string $value): ?string => ($value === null || $value === '')
+                ? $value
+                : Crypt::encryptString($value),
+        );
+    }
+
+    /**
+     * Génère une signature HMAC-SHA256 simple (compatibilité historique).
      */
     public function generateSignature(string $payload): string
     {
-        return hash_hmac('sha256', $payload, $this->secret ?? '');
+        return hash_hmac('sha256', $payload, (string) ($this->secret ?? ''));
+    }
+
+    /**
+     * Signature M3 `t=<timestamp>,v1=<hmac_sha256("{t}.{raw_body}")>` pour `X-PayHub-Signature`.
+     */
+    public function generatePayHubSignature(string $rawBody, ?int $timestamp = null): string
+    {
+        return TimestampedHmacSignature::sign($rawBody, (string) ($this->secret ?? ''), $timestamp);
+    }
+
+    /**
+     * Vérifie un en-tête `X-PayHub-Signature` reçu côté marchand (utile pour la DX et les tests).
+     */
+    public function verifyPayHubSignature(string $rawBody, ?string $header, int $toleranceSeconds = 300): bool
+    {
+        return TimestampedHmacSignature::verify(
+            $rawBody,
+            (string) ($this->secret ?? ''),
+            $header,
+            $toleranceSeconds,
+        );
     }
 
     /**
@@ -111,9 +178,16 @@ class MerchantWebhookEndpoint extends Model
      */
     public function scopeForEvent($query, string $event)
     {
-        return $query->where(function ($q) use ($event) {
+        $prefix = explode('.', $event, 2)[0];
+
+        return $query->where(function ($q) use ($event, $prefix) {
             $q->whereNull('events')
-              ->orWhereJsonContains('events', $event);
+                ->orWhereJsonContains('events', $event)
+                ->orWhereJsonContains('events', '*');
+
+            if ($prefix !== '') {
+                $q->orWhereJsonContains('events', $prefix.'.*');
+            }
         });
     }
 

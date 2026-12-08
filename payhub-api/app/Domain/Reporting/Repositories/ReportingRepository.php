@@ -3,16 +3,19 @@
 /**
  * Repository pour les rapports
  */
+
 namespace App\Domain\Reporting\Repositories;
 
+use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Refund\Models\Refund;
-use App\Domain\Payout\Models\Payout;
 use App\Domain\Reporting\Models\DailySummary;
 use App\Domain\Reporting\Models\ReportCache;
 use App\Shared\Enums\PaymentStatus;
 use App\Shared\Enums\RefundStatus;
-use App\Shared\Enums\PayoutStatus;
+use App\Shared\Support\Currency;
+use App\Shared\Support\Money;
+use App\Shared\Support\SqlExpression;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -23,48 +26,82 @@ class ReportingRepository
     /**
      * Génère un résumé journalier
      */
-    public function generateDailySummary(int $companyId, string $date): DailySummary
+    public function generateDailySummary(int $companyId, string $date, ?string $currency = null): DailySummary
+    {
+        $summaries = $this->generateDailySummaries($companyId, $date, $currency);
+        $defaultCurrency = $currency ?? (string) (Company::withoutTenancy()->whereKey($companyId)->value('default_currency') ?? 'EUR');
+
+        return $summaries->firstWhere('currency', $defaultCurrency) ?? $summaries->firstOrFail();
+    }
+
+    /**
+     * Génère un résumé journalier PAR DEVISE (unités mineures entières).
+     *
+     * @return Collection<int, DailySummary>
+     */
+    public function generateDailySummaries(int $companyId, string $date, ?string $currency = null): Collection
     {
         $dateTime = Carbon::parse($date);
         $startOfDay = $dateTime->copy()->startOfDay();
         $endOfDay = $dateTime->copy()->endOfDay();
+        $defaultCurrency = (string) (Company::withoutTenancy()->whereKey($companyId)->value('default_currency') ?? 'EUR');
 
-        // Statistiques des paiements
-        $payments = Payment::forCompany($companyId)
+        $basePayments = fn () => Payment::withoutTenancy()
+            ->forCompany($companyId)
             ->whereBetween('created_at', [$startOfDay, $endOfDay]);
 
-        $totalPayments = $payments->count();
-        $totalAmount = $payments->where('status', PaymentStatus::SUCCESS->value)->sum('amount');
-        $totalFees = $payments->where('status', PaymentStatus::SUCCESS->value)->sum('fee');
-        $successfulPayments = $payments->where('status', PaymentStatus::SUCCESS->value)->count();
+        $baseRefunds = fn () => Refund::withoutTenancy()
+            ->whereHas('payment', fn ($q) => $q->where('company_id', $companyId))
+            ->whereBetween('created_at', [$startOfDay, $endOfDay]);
 
-        // Statistiques des remboursements
-        $refunds = Refund::whereHas('payment', function ($query) use ($companyId) {
-            $query->where('company_id', $companyId);
-        })->whereBetween('created_at', [$startOfDay, $endOfDay]);
+        if ($currency !== null) {
+            $currencies = [Currency::normalize($currency)];
+        } else {
+            $currencies = $basePayments()->distinct()->pluck('currency')
+                ->merge($baseRefunds()->join('payments', 'payments.id', '=', 'refunds.payment_id')->distinct()->pluck('payments.currency'))
+                ->push($defaultCurrency)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+        }
 
-        $totalRefunds = $refunds->count();
-        $refundAmount = $refunds->where('status', RefundStatus::SUCCESS->value)->sum('amount');
+        $result = new Collection;
 
-        // Calcul du taux de réussite
-        $successRate = $totalPayments > 0
-            ? round(($successfulPayments / $totalPayments) * 100, 2)
-            : 0;
+        foreach ($currencies as $cur) {
+            $cur = Currency::normalize((string) $cur);
+            $payments = $basePayments()->where('currency', $cur);
+            $refunds = $baseRefunds()->whereHas('payment', fn ($q) => $q->where('currency', $cur));
 
-        return DailySummary::updateOrCreate(
-            [
-                'company_id' => $companyId,
-                'date' => $date,
-            ],
-            [
-                'total_payments' => $totalPayments,
-                'total_amount' => $totalAmount,
-                'total_fees' => $totalFees,
-                'total_refunds' => $totalRefunds,
-                'refund_amount' => $refundAmount,
-                'success_rate' => $successRate,
-            ]
-        );
+            $totalPayments = (clone $payments)->count();
+            $successfulPayments = (clone $payments)->where('status', PaymentStatus::SUCCESS->value)->count();
+            $totalAmount = (int) (clone $payments)->where('status', PaymentStatus::SUCCESS->value)->sum('amount');
+            $totalFees = (int) (clone $payments)->where('status', PaymentStatus::SUCCESS->value)->sum('fee');
+            $totalRefunds = (clone $refunds)->count();
+            $refundAmount = (int) (clone $refunds)->where('status', RefundStatus::SUCCESS->value)->sum('amount');
+
+            $successRate = $totalPayments > 0
+                ? round(($successfulPayments / $totalPayments) * 100, 2)
+                : 0;
+
+            $result->push(DailySummary::withoutTenancy()->updateOrCreate(
+                [
+                    'company_id' => $companyId,
+                    'date' => Carbon::parse($date)->toDateString(),
+                    'currency' => $cur,
+                ],
+                [
+                    'total_payments' => $totalPayments,
+                    'total_amount' => $totalAmount,
+                    'total_fees' => $totalFees,
+                    'total_refunds' => $totalRefunds,
+                    'refund_amount' => $refundAmount,
+                    'success_rate' => $successRate,
+                ]
+            ));
+        }
+
+        return $result;
     }
 
     /**
@@ -85,6 +122,9 @@ class ReportingRepository
      */
     public function getCachedReport(int $companyId, string $type, string $start, string $end): ?ReportCache
     {
+        $start = Carbon::parse($start)->toDateString();
+        $end = Carbon::parse($end)->toDateString();
+
         return ReportCache::where('company_id', $companyId)
             ->byType($type)
             ->forPeriod($start, $end)
@@ -103,6 +143,9 @@ class ReportingRepository
         array $data,
         int $ttl = 3600
     ): ReportCache {
+        $start = Carbon::parse($start)->toDateString();
+        $end = Carbon::parse($end)->toDateString();
+
         return ReportCache::updateOrCreate(
             [
                 'company_id' => $companyId,
@@ -136,32 +179,44 @@ class ReportingRepository
         $payments = Payment::forCompany($companyId)
             ->betweenDates($start, $end);
 
-        $total = $payments->count();
-        $successful = $payments->where('status', PaymentStatus::SUCCESS->value)->count();
-        $failed = $payments->where('status', PaymentStatus::FAILED->value)->count();
-        $cancelled = $payments->where('status', PaymentStatus::CANCELLED->value)->count();
+        $total = (clone $payments)->count();
+        $successful = (clone $payments)->where('status', PaymentStatus::SUCCESS->value)->count();
+        $failed = (clone $payments)->where('status', PaymentStatus::FAILED->value)->count();
+        $cancelled = (clone $payments)->where('status', PaymentStatus::CANCELLED->value)->count();
         $pending = $payments->whereIn('status', [
             PaymentStatus::CREATED->value,
             PaymentStatus::PENDING->value,
             PaymentStatus::PROCESSING->value,
         ])->count();
-        $refunded = $payments->where('status', PaymentStatus::REFUNDED->value)->count();
+        $refunded = (clone $payments)->where('status', PaymentStatus::REFUNDED->value)->count();
 
-        $totalAmount = $payments->where('status', PaymentStatus::SUCCESS->value)->sum('amount');
-        $totalFees = $payments->where('status', PaymentStatus::SUCCESS->value)->sum('fee');
+        $defaultCurrency = (string) (Company::withoutTenancy()->whereKey($companyId)->value('default_currency') ?? 'EUR');
+        $totalAmount = (int) (clone $payments)->where('status', PaymentStatus::SUCCESS->value)->where('currency', $defaultCurrency)->sum('amount');
+        $totalFees = (int) (clone $payments)->where('status', PaymentStatus::SUCCESS->value)->where('currency', $defaultCurrency)->sum('fee');
         $netAmount = $totalAmount - $totalFees;
 
-        // Par fournisseur
-        $byProvider = $payments->where('status', PaymentStatus::SUCCESS->value)
-            ->selectRaw('provider_id, COUNT(*) as count, SUM(amount) as total')
-            ->groupBy('provider_id')
+        $financialByCurrency = (clone $payments)->where('status', PaymentStatus::SUCCESS->value)
+            ->selectRaw('currency, SUM(amount) as total_amount, SUM(fee) as total_fees')
+            ->groupBy('currency')
+            ->get()
+            ->mapWithKeys(fn ($row): array => [(string) $row->currency => [
+                'total_amount' => (int) $row->getAttribute('total_amount'),
+                'total_fees' => (int) $row->getAttribute('total_fees'),
+                'net_amount' => (int) $row->getAttribute('total_amount') - (int) $row->getAttribute('total_fees'),
+            ]])
+            ->all();
+
+        // Par fournisseur et devise
+        $byProvider = (clone $payments)->where('status', PaymentStatus::SUCCESS->value)
+            ->selectRaw('provider_id, currency, COUNT(*) as count, SUM(amount) as total')
+            ->groupBy('provider_id', 'currency')
             ->with('provider')
             ->get();
 
-        // Par jour
-        $byDay = $payments->where('status', PaymentStatus::SUCCESS->value)
-            ->selectRaw('DATE(created_at) as date, COUNT(*) as count, SUM(amount) as total')
-            ->groupBy('date')
+        // Par jour et devise
+        $byDay = (clone $payments)->where('status', PaymentStatus::SUCCESS->value)
+            ->selectRaw('DATE(created_at) as date, currency, COUNT(*) as count, SUM(amount) as total')
+            ->groupBy('date', 'currency')
             ->orderBy('date', 'asc')
             ->get();
 
@@ -180,9 +235,11 @@ class ReportingRepository
                 'success_rate' => $total > 0 ? round(($successful / $total) * 100, 2) : 0,
             ],
             'financial' => [
+                'currency' => $defaultCurrency,
                 'total_amount' => $totalAmount,
                 'total_fees' => $totalFees,
                 'net_amount' => $netAmount,
+                'by_currency' => $financialByCurrency,
             ],
             'by_provider' => $byProvider->toArray(),
             'by_day' => $byDay->toArray(),
@@ -198,24 +255,25 @@ class ReportingRepository
             ->where('status', PaymentStatus::SUCCESS->value)
             ->betweenDates($start, $end);
 
-        $totalRevenue = $payments->sum('amount');
-        $totalFees = $payments->sum('fee');
+        $defaultCurrency = (string) (Company::withoutTenancy()->whereKey($companyId)->value('default_currency') ?? 'EUR');
+        $totalRevenue = (int) (clone $payments)->where('currency', $defaultCurrency)->sum('amount');
+        $totalFees = (int) (clone $payments)->where('currency', $defaultCurrency)->sum('fee');
         $netRevenue = $totalRevenue - $totalFees;
 
-        // Revenus par jour
-        $dailyRevenue = $payments->selectRaw('DATE(created_at) as date, SUM(amount) as revenue, SUM(fee) as fees')
-            ->groupBy('date')
+        // Revenus par jour et devise
+        $dailyRevenue = (clone $payments)->selectRaw('DATE(created_at) as date, currency, SUM(amount) as revenue, SUM(fee) as fees')
+            ->groupBy('date', 'currency')
             ->orderBy('date', 'asc')
             ->get();
 
         // Revenus par devise
-        $byCurrency = $payments->selectRaw('currency, SUM(amount) as total, SUM(fee) as fees')
+        $byCurrency = (clone $payments)->selectRaw('currency, SUM(amount) as total, SUM(fee) as fees')
             ->groupBy('currency')
             ->get();
 
         // Revenus par mois
-        $monthlyRevenue = $payments->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as month, SUM(amount) as revenue')
-            ->groupBy('month')
+        $monthlyRevenue = (clone $payments)->selectRaw(SqlExpression::yearMonth('created_at').' as month, currency, SUM(amount) as revenue')
+            ->groupBy('month', 'currency')
             ->orderBy('month', 'asc')
             ->get();
 
@@ -225,11 +283,14 @@ class ReportingRepository
                 'end' => $end,
             ],
             'summary' => [
+                'currency' => $defaultCurrency,
                 'total_revenue' => $totalRevenue,
                 'total_fees' => $totalFees,
                 'net_revenue' => $netRevenue,
-                'average_transaction' => $payments->count() > 0
-                    ? round($totalRevenue / $payments->count(), 2)
+                'average_transaction' => (clone $payments)->where('currency', $defaultCurrency)->count() > 0
+                    ? Money::ofMinor($totalRevenue, $defaultCurrency)
+                        ->divide((clone $payments)->where('currency', $defaultCurrency)->count())
+                        ->minorAmount()
                     : 0,
             ],
             'daily' => $dailyRevenue->toArray(),
@@ -246,13 +307,19 @@ class ReportingRepository
         $payments = Payment::forCompany($companyId)
             ->betweenDates($start, $end);
 
-        $byProvider = $payments->selectRaw('provider_id, 
+        $byProvider = (clone $payments)->selectRaw('provider_id,
+            currency,
             COUNT(*) as total_count,
-            SUM(CASE WHEN status = "success" THEN 1 ELSE 0 END) as success_count,
-            SUM(CASE WHEN status = "failed" THEN 1 ELSE 0 END) as failed_count,
-            SUM(CASE WHEN status = "success" THEN amount ELSE 0 END) as total_amount,
-            SUM(CASE WHEN status = "success" THEN fee ELSE 0 END) as total_fees')
-            ->groupBy('provider_id')
+            SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as success_count,
+            SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as failed_count,
+            SUM(CASE WHEN status = ? THEN amount ELSE 0 END) as total_amount,
+            SUM(CASE WHEN status = ? THEN fee ELSE 0 END) as total_fees', [
+            PaymentStatus::SUCCESS->value,
+            PaymentStatus::FAILED->value,
+            PaymentStatus::SUCCESS->value,
+            PaymentStatus::SUCCESS->value,
+        ])
+            ->groupBy('provider_id', 'currency')
             ->with('provider')
             ->get();
 
@@ -261,19 +328,25 @@ class ReportingRepository
                 'start' => $start,
                 'end' => $end,
             ],
-            'providers' => $byProvider->map(function ($item) {
+            'providers' => $byProvider->map(function (Payment $item): array {
+                $totalCount = (int) $item->getAttribute('total_count');
+                $successCount = (int) $item->getAttribute('success_count');
+                $totalAmount = (int) $item->getAttribute('total_amount');
+                $totalFees = (int) $item->getAttribute('total_fees');
+
                 return [
                     'provider_id' => $item->provider_id,
-                    'provider_name' => $item->provider?->name ?? 'N/A',
-                    'total_payments' => $item->total_count,
-                    'successful' => $item->success_count,
-                    'failed' => $item->failed_count,
-                    'success_rate' => $item->total_count > 0
-                        ? round(($item->success_count / $item->total_count) * 100, 2)
-                        : 0,
-                    'total_amount' => $item->total_amount,
-                    'total_fees' => $item->total_fees,
-                    'net_amount' => $item->total_amount - $item->total_fees,
+                    'currency' => (string) $item->getAttribute('currency'),
+                    'provider_name' => $item->provider->name ?? 'N/A',
+                    'total_payments' => $totalCount,
+                    'successful' => $successCount,
+                    'failed' => (int) $item->getAttribute('failed_count'),
+                    'success_rate' => $totalCount > 0
+                        ? round(($successCount / $totalCount) * 100, 2)
+                        : 0.0,
+                    'total_amount' => $totalAmount,
+                    'total_fees' => $totalFees,
+                    'net_amount' => $totalAmount - $totalFees,
                 ];
             })->toArray(),
         ];
@@ -288,15 +361,15 @@ class ReportingRepository
             $query->where('company_id', $companyId);
         })->betweenDates($start, $end);
 
-        $total = $refunds->count();
-        $successful = $refunds->where('status', RefundStatus::SUCCESS->value)->count();
-        $failed = $refunds->where('status', RefundStatus::FAILED->value)->count();
-        $pending = $refunds->where('status', RefundStatus::PENDING->value)->count();
+        $total = (clone $refunds)->count();
+        $successful = (clone $refunds)->where('status', RefundStatus::SUCCESS->value)->count();
+        $failed = (clone $refunds)->where('status', RefundStatus::FAILED->value)->count();
+        $pending = (clone $refunds)->where('status', RefundStatus::PENDING->value)->count();
 
-        $totalAmount = $refunds->where('status', RefundStatus::SUCCESS->value)->sum('amount');
+        $totalAmount = (clone $refunds)->where('status', RefundStatus::SUCCESS->value)->sum('amount');
 
         // Par paiement
-        $byPayment = $refunds->where('status', RefundStatus::SUCCESS->value)
+        $byPayment = (clone $refunds)->where('status', RefundStatus::SUCCESS->value)
             ->selectRaw('payment_id, COUNT(*) as count, SUM(amount) as total')
             ->groupBy('payment_id')
             ->with('payment')

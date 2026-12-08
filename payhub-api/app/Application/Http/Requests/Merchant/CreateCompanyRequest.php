@@ -3,9 +3,9 @@
 /**
  * Requête de validation pour la création d'une entreprise
  */
+
 namespace App\Application\Http\Requests\Merchant;
 
-use App\Shared\Enums\CompanyStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 

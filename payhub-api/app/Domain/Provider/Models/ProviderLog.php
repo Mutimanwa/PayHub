@@ -4,24 +4,30 @@
  * Modèle représentant un log d'appel à un fournisseur
  * Permet de tracer toutes les communications avec les fournisseurs
  */
+
 namespace App\Domain\Provider\Models;
 
 use App\Domain\Payment\Models\Payment;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProviderLog extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
     protected $fillable = [
         'provider_id',
         'payment_id',
+        'operation',
         'request',
         'response',
         'http_code',
         'duration_ms',
+        'created_at',
     ];
 
     /**
@@ -32,6 +38,7 @@ class ProviderLog extends Model
         'response' => 'array',
         'http_code' => 'integer',
         'duration_ms' => 'integer',
+        'created_at' => 'datetime',
     ];
 
     /**
@@ -41,6 +48,8 @@ class ProviderLog extends Model
 
     /**
      * Relation : Le log appartient à un fournisseur
+     *
+     * @return BelongsTo<Provider, $this>
      */
     public function provider(): BelongsTo
     {
@@ -49,6 +58,8 @@ class ProviderLog extends Model
 
     /**
      * Relation : Le log appartient à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {
@@ -93,5 +104,10 @@ class ProviderLog extends Model
     public function scopeForProvider($query, int $providerId)
     {
         return $query->where('provider_id', $providerId);
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'payment';
     }
 }

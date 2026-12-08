@@ -3,6 +3,7 @@
 /**
  * Types d'événements de webhook
  */
+
 namespace App\Shared\Enums;
 
 enum WebhookEventType: string
@@ -47,7 +48,7 @@ enum WebhookEventType: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PAYMENT_CREATED => 'Paiement créé',
             self::PAYMENT_PENDING => 'Paiement en attente',
             self::PAYMENT_PROCESSING => 'Paiement en traitement',
@@ -79,21 +80,21 @@ enum WebhookEventType: string
      */
     public function category(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PAYMENT_CREATED, self::PAYMENT_PENDING, self::PAYMENT_PROCESSING,
             self::PAYMENT_SUCCEEDED, self::PAYMENT_FAILED, self::PAYMENT_CANCELLED,
             self::PAYMENT_REFUNDED, self::PAYMENT_EXPIRED => 'payment',
-            
+
             self::REFUND_CREATED, self::REFUND_SUCCEEDED, self::REFUND_FAILED => 'refund',
-            
+
             self::PAYOUT_CREATED, self::PAYOUT_PROCESSING, self::PAYOUT_COMPLETED,
             self::PAYOUT_FAILED => 'payout',
-            
+
             self::WALLET_CREDITED, self::WALLET_DEBITED => 'wallet',
-            
+
             self::SUBSCRIPTION_CREATED, self::SUBSCRIPTION_RENEWED,
             self::SUBSCRIPTION_CANCELLED, self::SUBSCRIPTION_EXPIRED => 'subscription',
-            
+
             self::FRAUD_DETECTED, self::FRAUD_REVIEWED => 'fraud',
         };
     }

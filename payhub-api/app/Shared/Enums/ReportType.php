@@ -3,6 +3,7 @@
 /**
  * Types de rapports disponibles
  */
+
 namespace App\Shared\Enums;
 
 enum ReportType: string
@@ -21,7 +22,7 @@ enum ReportType: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PAYMENTS_SUMMARY => 'Résumé des paiements',
             self::PAYMENTS_DETAILED => 'Paiements détaillés',
             self::REVENUE => 'Chiffre d\'affaires',

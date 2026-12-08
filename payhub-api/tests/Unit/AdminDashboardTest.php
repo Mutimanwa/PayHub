@@ -12,7 +12,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_admin_dashboard_summary_is_built(): void
     {
-        $service = new AdminDashboardService();
+        $service = new AdminDashboardService;
 
         $summary = $service->getSummary();
 

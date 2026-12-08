@@ -4,6 +4,7 @@
  * Repository pour les entreprises
  * Gère l'accès aux données des entreprises
  */
+
 namespace App\Domain\Merchant\Repositories;
 
 use App\Domain\Merchant\Models\Company;
@@ -105,8 +106,8 @@ class CompanyRepository
         return [
             'total_payments' => $totalPayments,
             'successful_payments' => $successfulPayments,
-            'success_rate' => $totalPayments > 0 
-                ? round(($successfulPayments / $totalPayments) * 100, 2) 
+            'success_rate' => $totalPayments > 0
+                ? round(($successfulPayments / $totalPayments) * 100, 2)
                 : 0,
             'total_revenue' => $totalAmount,
             'users_count' => $company->users()->count(),

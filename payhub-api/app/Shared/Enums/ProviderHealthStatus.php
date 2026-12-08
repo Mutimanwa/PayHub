@@ -3,6 +3,7 @@
 /**
  * Statuts de santé des fournisseurs
  */
+
 namespace App\Shared\Enums;
 
 enum ProviderHealthStatus: string
@@ -17,7 +18,7 @@ enum ProviderHealthStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::HEALTHY => 'Opérationnel',
             self::DEGRADED => 'Dégradé',
             self::UNHEALTHY => 'Indisponible',
