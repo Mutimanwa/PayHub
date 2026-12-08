@@ -1,7 +1,7 @@
 @extends('console.layouts.app')
 
 @section('content')
-<div x-data="dashboardPage()" x-init="load()">
+<div x-data="dashboardPage()" x-init="booted ? load() : $watch('booted', (ready) => ready && load())">
     {{-- En-tête --}}
     <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>

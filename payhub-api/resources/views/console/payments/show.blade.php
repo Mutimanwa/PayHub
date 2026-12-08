@@ -1,7 +1,7 @@
 @extends('console.layouts.app')
 
 @section('content')
-<div x-data="paymentDetailPage({{ (int) $consoleParams['payment'] }})" x-init="load()">
+<div x-data="paymentDetailPage({{ (int) $consoleParams['payment'] }})" x-init="booted ? load() : $watch('booted', (ready) => ready && load())">
     <a href="{{ route('console.payments') }}" class="btn-ghost btn-sm mb-3 -ml-2">
         <x-console.icon name="chevron-left" class="h-4 w-4" />
         Paiements

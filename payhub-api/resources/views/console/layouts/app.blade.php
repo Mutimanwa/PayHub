@@ -36,8 +36,13 @@
                 <div class="skeleton h-72 w-full"></div>
             </div>
 
+            {{-- Le contenu est monté seulement après `boot()` : l'entreprise active et les
+                 permissions sont connues, donc les pages ne peuvent pas appeler
+                 `/company/null` en démarrant. --}}
             <div x-show="booted" x-cloak>
-                @yield('content')
+                <template x-if="booted">
+                    @yield('content')
+                </template>
             </div>
         </main>
     </div>

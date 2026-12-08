@@ -1,7 +1,7 @@
 @extends('console.layouts.app')
 
 @section('content')
-<div x-data="reportsPage()" x-init="load()">
+<div x-data="reportsPage()" x-init="booted ? load() : $watch('booted', (ready) => ready && load())">
     <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
             <p class="text-xs font-semibold uppercase tracking-widest text-ink-400">Finance</p>
