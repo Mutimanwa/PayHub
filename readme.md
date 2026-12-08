@@ -363,7 +363,8 @@ Les identifiants PSP par entreprise (`provider_credentials`) sont stockés chiff
 .
 ├── .github/workflows/ci.yml          # Pipeline CI (Pint + PHPStan + SQLite + MySQL 8)
 ├── docs/
-│   └── Plan-de-correction-et-mise-en-marche.md   # Plan directeur D1–D5, jalons M0–M5, critères DoD et Go-Live
+│   ├── Plan-de-correction-et-mise-en-marche.md   # Plan directeur D1–D5, jalons M0–M5, critères DoD et Go-Live
+│   └── Jalon-M3-recapitulatif.md                 # Livrables, preuves de recette et dette assumée du jalon M3
 ├── payhub-api/                       # Application Laravel 12 (voir payhub-api/README.md)
 │   ├── app/                          # Application / Domain / Shared
 │   ├── bootstrap/                    # Configuration Laravel 12 (middlewares, providers, exceptions JSON)

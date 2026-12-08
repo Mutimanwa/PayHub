@@ -273,6 +273,10 @@ Test Feature de bout en bout (`PaymentEndToEndTest`) vert et reproductible :
 
 ---
 
+> 📄 Récapitulatif détaillé du jalon (livrables, preuves de recette, dette assumée) : [`Jalon-M3-recapitulatif.md`](Jalon-M3-recapitulatif.md).
+
+---
+
 ### M4 — Documentation OpenAPI, DX & Démarrage reproductible (4 jh)
 
 **Objectif :** un nouveau développeur ou un marchand pilote comprend, lance et teste PayHub en moins de 10 minutes.
