@@ -1,0 +1,3458 @@
+{
+    "info": {
+        "_postman_id": "payhub-api-v1",
+        "name": "PayHub API (v1)",
+        "description": "Collection générée depuis la spécification OpenAPI. Variables : base_url, access_token, company_id, public_key, secret_key.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "auth": {
+        "type": "noauth"
+    },
+    "event": [],
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://localhost:8000"
+        }
+    ],
+    "item": [
+        {
+            "name": "Authentification",
+            "item": [
+                {
+                    "name": "Changer son mot de passe — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/auth/password/change",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "password",
+                                "change"
+                            ],
+                            "query": []
+                        },
+                        "description": "Changer son mot de passe"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Créer un compte marchand — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/auth/register",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "register"
+                            ],
+                            "query": []
+                        },
+                        "description": "Inscription publique : le rôle attribué est toujours `merchant_owner`, aucun `role_id` ni `company_id` n'est accepté.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "[]",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Demander une réinitialisation de mot de passe — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/auth/password/forgot",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "password",
+                                "forgot"
+                            ],
+                            "query": []
+                        },
+                        "description": "Demander une réinitialisation de mot de passe"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Profil de l'utilisateur courant — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/auth/me",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "me"
+                            ],
+                            "query": []
+                        },
+                        "description": "Profil de l'utilisateur courant"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Rafraîchir un jeton d'accès — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/auth/refresh",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "refresh"
+                            ],
+                            "query": []
+                        },
+                        "description": "Le refresh token est stocké haché en SHA-256 et tourné à chaque usage.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "[]",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Réinitialiser le mot de passe avec un jeton — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/auth/password/reset",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "password",
+                                "reset"
+                            ],
+                            "query": []
+                        },
+                        "description": "Tous les jetons d'accès existants sont révoqués."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Se connecter (jeton Sanctum + refresh token) — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/auth/login",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "login"
+                            ],
+                            "query": []
+                        },
+                        "description": "Se connecter (jeton Sanctum + refresh token)",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "[]",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Se déconnecter (révoque le jeton courant) — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/auth/logout",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "logout"
+                            ],
+                            "query": []
+                        },
+                        "description": "Se déconnecter (révoque le jeton courant)"
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Clés API",
+            "item": [
+                {
+                    "name": "Créer une paire de clés API — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/api-keys",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "api-keys"
+                            ],
+                            "query": []
+                        },
+                        "description": "La clé secrète (`sk_test_…` / `sk_live_…`) n'est affichée qu'une fois : seule son empreinte est stockée.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "[]",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Faire tourner une clé API — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/api-keys/{{id}}/rotate",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "api-keys",
+                                "{{id}}",
+                                "rotate"
+                            ],
+                            "query": []
+                        },
+                        "description": "L'ancienne clé passe `revoked` (elle conserve sa clé publique) et la nouvelle paire porte `rotated_from_id`."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lister les clés API d'une entreprise — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/api-keys/company/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "api-keys",
+                                "company",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Lister les clés API d'une entreprise"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Révoquer une clé API — DELETE",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/api-keys/{{id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "api-keys",
+                                "{{id}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Révoquer une clé API"
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Entreprises",
+            "item": [
+                {
+                    "name": "Activer une entreprise — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies/{{company}}/activate",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies",
+                                "{{company}}",
+                                "activate"
+                            ],
+                            "query": []
+                        },
+                        "description": "Activer une entreprise"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Archiver une entreprise (suppression douce) — DELETE",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Archiver une entreprise (suppression douce)"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Assigner un rôle à un membre — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/roles-permissions/assign",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "roles-permissions",
+                                "assign"
+                            ],
+                            "query": []
+                        },
+                        "description": "Assigner un rôle à un membre"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Bloquer un membre — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/users/{{user}}/block",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "{{user}}",
+                                "block"
+                            ],
+                            "query": []
+                        },
+                        "description": "Bloquer un membre"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Configurer les notifications — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies/{{company}}/settings/notifications",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies",
+                                "{{company}}",
+                                "settings",
+                                "notifications"
+                            ],
+                            "query": []
+                        },
+                        "description": "Configurer les notifications"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Créer un membre — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/users",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users"
+                            ],
+                            "query": []
+                        },
+                        "description": "Créer un membre"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Créer un rôle — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/roles-permissions/roles",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "roles-permissions",
+                                "roles"
+                            ],
+                            "query": []
+                        },
+                        "description": "Créer un rôle"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Créer une entreprise — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies"
+                            ],
+                            "query": []
+                        },
+                        "description": "Créer une entreprise"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Créer une permission — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/roles-permissions/permissions",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "roles-permissions",
+                                "permissions"
+                            ],
+                            "query": []
+                        },
+                        "description": "Créer une permission"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Débloquer un membre — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/users/{{user}}/unblock",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "{{user}}",
+                                "unblock"
+                            ],
+                            "query": []
+                        },
+                        "description": "Débloquer un membre"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Détail d'un membre — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/users/{{user}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "{{user}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Détail d'un membre"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Détail d'un rôle — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/roles-permissions/roles/{{id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "roles-permissions",
+                                "roles",
+                                "{{id}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Détail d'un rôle"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Détail d'une entreprise — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Détail d'une entreprise"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Détail d'une permission — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/roles-permissions/permissions/{{id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "roles-permissions",
+                                "permissions",
+                                "{{id}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Détail d'une permission"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Inviter un membre (lien signé) — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies/{{company}}/invitations",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies",
+                                "{{company}}",
+                                "invitations"
+                            ],
+                            "query": []
+                        },
+                        "description": "Les invitations sont signées en HMAC et ne peuvent jamais accorder `merchant_owner` ni `super_admin` à un non-propriétaire.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "[]",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lire les réglages d'une entreprise — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies/{{company}}/settings",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies",
+                                "{{company}}",
+                                "settings"
+                            ],
+                            "query": []
+                        },
+                        "description": "Lire les réglages d'une entreprise"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lister les entreprises accessibles — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies"
+                            ],
+                            "query": []
+                        },
+                        "description": "Lister les entreprises accessibles"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lister les membres du tenant — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/users",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users"
+                            ],
+                            "query": []
+                        },
+                        "description": "Lister les membres du tenant"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lister les permissions — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/roles-permissions/permissions",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "roles-permissions",
+                                "permissions"
+                            ],
+                            "query": []
+                        },
+                        "description": "Lister les permissions"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lister les rôles — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/roles-permissions/roles",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "roles-permissions",
+                                "roles"
+                            ],
+                            "query": []
+                        },
+                        "description": "Lister les rôles"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Mettre à jour les réglages — PUT",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies/{{company}}/settings",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies",
+                                "{{company}}",
+                                "settings"
+                            ],
+                            "query": []
+                        },
+                        "description": "Mettre à jour les réglages"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Mettre à jour un membre — PUT",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/users/{{user}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "{{user}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Mettre à jour un membre"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Mettre à jour un rôle — PUT",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/roles-permissions/roles/{{id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "roles-permissions",
+                                "roles",
+                                "{{id}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Mettre à jour un rôle"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Mettre à jour une entreprise — PUT",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Mettre à jour une entreprise"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Restaurer une entreprise archivée — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies/{{company}}/restore",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies",
+                                "{{company}}",
+                                "restore"
+                            ],
+                            "query": []
+                        },
+                        "description": "Restaurer une entreprise archivée"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Réactiver une entreprise — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies/{{company}}/reactivate",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies",
+                                "{{company}}",
+                                "reactivate"
+                            ],
+                            "query": []
+                        },
+                        "description": "Réactiver une entreprise"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Révoquer un rôle — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/roles-permissions/revoke",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "roles-permissions",
+                                "revoke"
+                            ],
+                            "query": []
+                        },
+                        "description": "Révoquer un rôle"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Statistiques d'une entreprise — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies/{{company}}/stats",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies",
+                                "{{company}}",
+                                "stats"
+                            ],
+                            "query": []
+                        },
+                        "description": "Statistiques d'une entreprise"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Supprimer un membre — DELETE",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/users/{{user}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "{{user}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Supprimer un membre"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Supprimer un rôle — DELETE",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/roles-permissions/roles/{{id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "roles-permissions",
+                                "roles",
+                                "{{id}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Supprimer un rôle"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Supprimer une permission — DELETE",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/roles-permissions/permissions/{{id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "roles-permissions",
+                                "permissions",
+                                "{{id}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Supprimer une permission"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Suspendre une entreprise — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/companies/{{company}}/suspend",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "companies",
+                                "{{company}}",
+                                "suspend"
+                            ],
+                            "query": []
+                        },
+                        "description": "Une entreprise suspendue est refusée par `VerifyApiKeyMiddleware` (`401`/`403`) et par les webhooks sortants."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Synchroniser les permissions d'un rôle — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/roles-permissions/roles/{{id}}/sync",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "roles-permissions",
+                                "roles",
+                                "{{id}}",
+                                "sync"
+                            ],
+                            "query": []
+                        },
+                        "description": "Synchroniser les permissions d'un rôle"
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Fournisseurs & frais",
+            "item": [
+                {
+                    "name": "Activer un PSP — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/providers/{{provider}}/activate",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "providers",
+                                "{{provider}}",
+                                "activate"
+                            ],
+                            "query": []
+                        },
+                        "description": "Activer un PSP"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Activer une règle de frais — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fees/company/{{company}}/{{fee}}/activate",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fees",
+                                "company",
+                                "{{company}}",
+                                "{{fee}}",
+                                "activate"
+                            ],
+                            "query": []
+                        },
+                        "description": "Activer une règle de frais"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Catalogue des PSP — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/providers",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "providers"
+                            ],
+                            "query": []
+                        },
+                        "description": "Catalogue des PSP"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Créer une règle de frais — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fees/company/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fees",
+                                "company",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Créer une règle de frais"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Déclarer un PSP (plateforme) — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/providers",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "providers"
+                            ],
+                            "query": []
+                        },
+                        "description": "Déclarer un PSP (plateforme)"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Désactiver un PSP (plus aucune nouvelle initiation) — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/providers/{{provider}}/deactivate",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "providers",
+                                "{{provider}}",
+                                "deactivate"
+                            ],
+                            "query": []
+                        },
+                        "description": "Désactiver un PSP (plus aucune nouvelle initiation)"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Désactiver une règle de frais — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fees/company/{{company}}/{{fee}}/deactivate",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fees",
+                                "company",
+                                "{{company}}",
+                                "{{fee}}",
+                                "deactivate"
+                            ],
+                            "query": []
+                        },
+                        "description": "Désactiver une règle de frais"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Détail d'un PSP — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/providers/{{provider}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "providers",
+                                "{{provider}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Détail d'un PSP"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lister les règles de frais — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fees/company/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fees",
+                                "company",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Lister les règles de frais"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Mettre à jour un PSP — PUT",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/providers/{{provider}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "providers",
+                                "{{provider}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Mettre à jour un PSP"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Mettre à jour une règle de frais — PUT",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fees/company/{{company}}/{{fee}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fees",
+                                "company",
+                                "{{company}}",
+                                "{{fee}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Mettre à jour une règle de frais"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "PSP disponibles pour une entreprise — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/providers/available/company/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "providers",
+                                "available",
+                                "company",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "PSP disponibles pour une entreprise"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Règles de frais par défaut de la plateforme — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fees/default",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fees",
+                                "default"
+                            ],
+                            "query": []
+                        },
+                        "description": "Règles de frais par défaut de la plateforme"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Simuler les frais d'un paiement — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fees/calculate",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fees",
+                                "calculate"
+                            ],
+                            "query": []
+                        },
+                        "description": "`fee = clamp(round_half_up(brut × % / 100) + fixe, min, max)` borné à `<= brut`.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "[]",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Statistiques d'un PSP — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/providers/{{provider}}/stats",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "providers",
+                                "{{provider}}",
+                                "stats"
+                            ],
+                            "query": []
+                        },
+                        "description": "Statistiques d'un PSP"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Supprimer un PSP — DELETE",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/providers/{{provider}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "providers",
+                                "{{provider}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Supprimer un PSP"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Supprimer une règle de frais — DELETE",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fees/company/{{company}}/{{fee}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fees",
+                                "company",
+                                "{{company}}",
+                                "{{fee}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Supprimer une règle de frais"
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Grand livre",
+            "item": [
+                {
+                    "name": "Contre-passer une écriture — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/ledger/company/{{company}}/{{entry}}/void",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "ledger",
+                                "company",
+                                "{{company}}",
+                                "{{entry}}",
+                                "void"
+                            ],
+                            "query": []
+                        },
+                        "description": "Contre-passer une écriture"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Enregistrer une écriture manuelle équilibrée — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/ledger/company/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "ledger",
+                                "company",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Un journal déséquilibré est rejeté et n'écrit rien (`UnbalancedLedgerException`)."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Soldes comptables par compte et devise — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/ledger/company/{{company}}/balance",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "ledger",
+                                "company",
+                                "{{company}}",
+                                "balance"
+                            ],
+                            "query": []
+                        },
+                        "description": "Soldes comptables par compte et devise"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Écritures comptables d'une entreprise — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/ledger/company/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "ledger",
+                                "company",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Grand livre en partie double : chaque `transaction_uuid` vérifie `SUM(debit) === SUM(credit)` par devise."
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Paiements",
+            "item": [
+                {
+                    "name": "Annuler un paiement — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            },
+                            {
+                                "key": "Idempotency-Key",
+                                "value": "{{$guid}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/payments/{{payment}}/cancel",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                "{{payment}}",
+                                "cancel"
+                            ],
+                            "query": []
+                        },
+                        "description": "Annuler un paiement"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Créer un paiement (montant entier en unités mineures) — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            },
+                            {
+                                "key": "Idempotency-Key",
+                                "value": "{{$guid}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/payments",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments"
+                            ],
+                            "query": []
+                        },
+                        "description": "Idempotence stricte sur `Idempotency-Key` (ou `idempotency_key`) :\n- première requête → `201 Created` ;\n- même clé + même charge utile normalisée (SHA-256) → `200 OK` + en-tête `Idempotent-Replay: true` (aucun second appel PSP) ;\n- même clé + charge utile différente → `409 Conflict`.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"amount\": 10000,\n    \"currency\": \"BIF\",\n    \"customer_phone\": \"+25779000000\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Détail d'un paiement — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/payments/{{payment}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                "{{payment}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Détail d'un paiement"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Initier un paiement auprès du PSP — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            },
+                            {
+                                "key": "Idempotency-Key",
+                                "value": "{{$guid}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/payments/{{payment}}/process",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                "{{payment}}",
+                                "process"
+                            ],
+                            "query": []
+                        },
+                        "description": "Appel PSP effectué hors transaction SQL ; une issue indéterminée laisse le paiement en `processing` pour réconciliation."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lister les paiements du tenant courant — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/payments",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments"
+                            ],
+                            "query": [
+                                {
+                                    "key": "status",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "reference",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "amount_min",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "amount_max",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "date_from",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "date_to",
+                                    "value": "",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "description": "Lister les paiements du tenant courant"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Statistiques de paiement du tenant — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/payments/stats",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                "stats"
+                            ],
+                            "query": []
+                        },
+                        "description": "Agrégats toujours groupés par devise (aucune somme inter-devises)."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Statut d'un paiement — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/payments/{{payment}}/status",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                "{{payment}}",
+                                "status"
+                            ],
+                            "query": []
+                        },
+                        "description": "Statut d'un paiement"
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Portefeuille",
+            "item": [
+                {
+                    "name": "Créer un portefeuille — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/wallet/company/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "wallet",
+                                "company",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Créer un portefeuille",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "[]",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Dégeler des fonds — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/wallet/company/{{company}}/{{currency}}/unfreeze",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "wallet",
+                                "company",
+                                "{{company}}",
+                                "{{currency}}",
+                                "unfreeze"
+                            ],
+                            "query": []
+                        },
+                        "description": "Dégeler des fonds"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Geler des fonds — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/wallet/company/{{company}}/{{currency}}/freeze",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "wallet",
+                                "company",
+                                "{{company}}",
+                                "{{currency}}",
+                                "freeze"
+                            ],
+                            "query": []
+                        },
+                        "description": "Le montant reste compté dans le solde mais n'est plus disponible (`frozen_amount <= balance` garanti en base)."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lister les portefeuilles d'une entreprise — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/wallet/company/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "wallet",
+                                "company",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Un portefeuille par devise (`UNIQUE(company_id, currency)`)."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Mouvements d'un portefeuille — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/wallet/company/{{company}}/{{currency}}/transactions",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "wallet",
+                                "company",
+                                "{{company}}",
+                                "{{currency}}",
+                                "transactions"
+                            ],
+                            "query": []
+                        },
+                        "description": "Mouvements d'un portefeuille"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Solde d'un portefeuille — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/wallet/company/{{company}}/{{currency}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "wallet",
+                                "company",
+                                "{{company}}",
+                                "{{currency}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Solde d'un portefeuille"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Statistiques de portefeuille — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/wallet/company/{{company}}/stats",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "wallet",
+                                "company",
+                                "{{company}}",
+                                "stats"
+                            ],
+                            "query": []
+                        },
+                        "description": "Statistiques de portefeuille"
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Remboursements",
+            "item": [
+                {
+                    "name": "Annuler un remboursement non décaissé — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/refunds/payment/{{payment}}/{{refund}}/cancel",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "refunds",
+                                "payment",
+                                "{{payment}}",
+                                "{{refund}}",
+                                "cancel"
+                            ],
+                            "query": []
+                        },
+                        "description": "Annuler un remboursement non décaissé"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Créer un remboursement partiel ou total — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/refunds/payment/{{payment}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "refunds",
+                                "payment",
+                                "{{payment}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Somme des remboursements réussis/en cours bornée au montant du paiement ; solde marchand insuffisant → `422` sans appel PSP.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "[]",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Détail d'un remboursement — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/refunds/payment/{{payment}}/{{refund}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "refunds",
+                                "payment",
+                                "{{payment}}",
+                                "{{refund}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Détail d'un remboursement"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Exécuter un remboursement auprès du PSP — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/refunds/payment/{{payment}}/{{refund}}/process",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "refunds",
+                                "payment",
+                                "{{payment}}",
+                                "{{refund}}",
+                                "process"
+                            ],
+                            "query": []
+                        },
+                        "description": "Exécuter un remboursement auprès du PSP"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lister les remboursements d'un paiement — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "X-PUBLIC-KEY",
+                                "value": "{{public_key}}"
+                            },
+                            {
+                                "key": "X-SECRET-KEY",
+                                "value": "{{secret_key}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/refunds/payment/{{payment}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "refunds",
+                                "payment",
+                                "{{payment}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Lister les remboursements d'un paiement"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lister les remboursements d'une entreprise — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/refunds/company/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "refunds",
+                                "company",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Lister les remboursements d'une entreprise"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Remboursements par mois — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/refunds/company/{{company}}/monthly",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "refunds",
+                                "company",
+                                "{{company}}",
+                                "monthly"
+                            ],
+                            "query": []
+                        },
+                        "description": "Remboursements par mois"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Statistiques de remboursement — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/refunds/company/{{company}}/stats",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "refunds",
+                                "company",
+                                "{{company}}",
+                                "stats"
+                            ],
+                            "query": []
+                        },
+                        "description": "Statistiques de remboursement"
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Webhooks",
+            "item": [
+                {
+                    "name": "Activer un endpoint webhook — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/webhooks/endpoints/company/{{company}}/{{endpoint}}/activate",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "webhooks",
+                                "endpoints",
+                                "company",
+                                "{{company}}",
+                                "{{endpoint}}",
+                                "activate"
+                            ],
+                            "query": []
+                        },
+                        "description": "Activer un endpoint webhook"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Créer un endpoint webhook — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/webhooks/endpoints/company/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "webhooks",
+                                "endpoints",
+                                "company",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Le secret `whsec_…` est chiffré au repos et renvoyé une seule fois.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "[]",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Désactiver un endpoint webhook — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/webhooks/endpoints/company/{{company}}/{{endpoint}}/deactivate",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "webhooks",
+                                "endpoints",
+                                "company",
+                                "{{company}}",
+                                "{{endpoint}}",
+                                "deactivate"
+                            ],
+                            "query": []
+                        },
+                        "description": "Désactiver un endpoint webhook"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lister les endpoints webhook marchands — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/webhooks/endpoints/company/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "webhooks",
+                                "endpoints",
+                                "company",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Lister les endpoints webhook marchands"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Lister les livraisons webhook — GET",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/webhooks/deliveries/company/{{company}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "webhooks",
+                                "deliveries",
+                                "company",
+                                "{{company}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Lister les livraisons webhook"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Mettre à jour un endpoint webhook — PUT",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/webhooks/endpoints/company/{{company}}/{{endpoint}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "webhooks",
+                                "endpoints",
+                                "company",
+                                "{{company}}",
+                                "{{endpoint}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Mettre à jour un endpoint webhook"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Recevoir un webhook PSP (public, signé) — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/webhooks/provider/{{provider}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "webhooks",
+                                "provider",
+                                "{{provider}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Vérification de signature **avant toute écriture** :\n- format générique `X-Webhook-Timestamp` + `X-Webhook-Signature: sha256=<hex>` sur `\"{timestamp}.{corps_brut}\"` (fenêtre ±300 s) ;\n- Stripe `Stripe-Signature: t=<unix>,v1=<hex>`.\n\nIdempotence `UNIQUE(provider_id, external_event_id)` : un rejeu renvoie `200` avec `duplicate: true` sans retraiter le paiement.\nRéponse rapide (< 500 ms) : le traitement métier est délégué au job `ProcessProviderWebhook` (`202`).",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "[]",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Rejouer une livraison par son identifiant public (ULID) — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/webhooks/deliveries/{{delivery}}/retry",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "webhooks",
+                                "deliveries",
+                                "{{delivery}}",
+                                "retry"
+                            ],
+                            "query": []
+                        },
+                        "description": "Rejouer une livraison par son identifiant public (ULID)"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Rejouer une livraison webhook — POST",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/webhooks/deliveries/company/{{company}}/{{delivery}}/retry",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "webhooks",
+                                "deliveries",
+                                "company",
+                                "{{company}}",
+                                "{{delivery}}",
+                                "retry"
+                            ],
+                            "query": []
+                        },
+                        "description": "Rejouer une livraison webhook"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Supprimer un endpoint webhook — DELETE",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Company-Id",
+                                "value": "{{company_id}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/webhooks/endpoints/company/{{company}}/{{endpoint}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "webhooks",
+                                "endpoints",
+                                "company",
+                                "{{company}}",
+                                "{{endpoint}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Supprimer un endpoint webhook"
+                    },
+                    "response": []
+                }
+            ]
+        }
+    ]
+}

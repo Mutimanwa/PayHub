@@ -3,9 +3,11 @@
 /**
  * Requête de validation pour la création d'une règle de frais
  */
+
 namespace App\Application\Http\Requests\Fee;
 
 use App\Shared\Enums\FeeType;
+use App\Shared\Rules\MinorAmount;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -21,12 +23,22 @@ class CreateFeeRuleRequest extends FormRequest
         return [
             'provider_id' => ['nullable', 'integer', 'exists:providers,id'],
             'fee_type' => ['required', 'string', Rule::in(array_column(FeeType::cases(), 'value'))],
+            'currency' => ['required', 'string', 'regex:/^[A-Z]{3}$/'],
+            'payment_method' => ['nullable', 'string', 'max:50', 'regex:/^[A-Za-z0-9_\-]+$/'],
             'percentage' => ['required', 'numeric', 'min:0', 'max:100'],
-            'fixed_amount' => ['nullable', 'numeric', 'min:0'],
-            'min_amount' => ['nullable', 'numeric', 'min:0'],
-            'max_amount' => ['nullable', 'numeric', 'min:0'],
+            'fixed_amount' => ['nullable', 'integer', MinorAmount::nonNegative()],
+            'min_amount' => ['nullable', 'integer', MinorAmount::nonNegative()],
+            'max_amount' => ['nullable', 'integer', MinorAmount::nonNegative(), 'gte:min_amount'],
+            'priority' => ['nullable', 'integer', 'min:-1000', 'max:1000'],
             'is_active' => ['nullable', 'boolean'],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('currency')) {
+            $this->merge(['currency' => strtoupper(trim((string) $this->input('currency')))]);
+        }
     }
 
     public function messages(): array

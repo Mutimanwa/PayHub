@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la revue d'une alerte de fraude
  */
+
 namespace App\Application\Http\Requests\Fraud;
 
 use App\Shared\Enums\FraudAlertStatus;

@@ -4,6 +4,7 @@
  * Modèle représentant une méthode de paiement d'un fournisseur
  * Exemple: Orange Money, M-Pesa, Visa, Mastercard, etc.
  */
+
 namespace App\Domain\Provider\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,8 @@ class ProviderMethod extends Model
 
     /**
      * Relation : Une méthode appartient à un fournisseur
+     *
+     * @return BelongsTo<Provider, $this>
      */
     public function provider(): BelongsTo
     {
@@ -33,7 +36,7 @@ class ProviderMethod extends Model
      */
     public function getFullNameAttribute(): string
     {
-        return $this->provider->name . ' - ' . $this->name;
+        return $this->provider->name.' - '.$this->name;
     }
 
     /**

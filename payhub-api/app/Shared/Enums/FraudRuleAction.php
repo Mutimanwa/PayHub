@@ -3,6 +3,7 @@
 /**
  * Actions possibles pour les règles de fraude
  */
+
 namespace App\Shared\Enums;
 
 enum FraudRuleAction: string
@@ -16,7 +17,7 @@ enum FraudRuleAction: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::BLOCK => 'Bloquer',
             self::FLAG => 'Marquer',
             self::ALLOW => 'Autoriser',

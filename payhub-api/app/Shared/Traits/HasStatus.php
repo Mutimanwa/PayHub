@@ -3,6 +3,7 @@
 /**
  * Trait pour gérer les statuts
  */
+
 namespace App\Shared\Traits;
 
 trait HasStatus

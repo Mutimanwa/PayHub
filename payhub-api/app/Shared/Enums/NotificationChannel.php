@@ -3,6 +3,7 @@
 /**
  * Canaux de notification disponibles
  */
+
 namespace App\Shared\Enums;
 
 enum NotificationChannel: string
@@ -17,7 +18,7 @@ enum NotificationChannel: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::EMAIL => 'Email',
             self::SMS => 'SMS',
             self::WEBHOOK => 'Webhook',

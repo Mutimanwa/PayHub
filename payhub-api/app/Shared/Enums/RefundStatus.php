@@ -3,6 +3,7 @@
 /**
  * Statuts possibles pour un remboursement
  */
+
 namespace App\Shared\Enums;
 
 enum RefundStatus: string
@@ -18,7 +19,7 @@ enum RefundStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PENDING => 'En attente',
             self::PROCESSING => 'En traitement',
             self::SUCCESS => 'Réussi',

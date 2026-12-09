@@ -4,11 +4,11 @@
  * Service de gestion des tokens
  * Gère la création, la validation et la révocation des tokens d'authentification
  */
+
 namespace App\Domain\Identity\Services;
 
 use App\Domain\Identity\Models\RefreshToken;
 use App\Domain\Identity\Models\User;
-use Carbon\Carbon;
 use Illuminate\Support\Str;
 
 class TokenService
@@ -30,7 +30,7 @@ class TokenService
     {
         // Créer un token Sanctum
         $token = $user->createToken($deviceName, ['*'], now()->addMinutes(self::TOKEN_EXPIRATION));
-        
+
         // Créer un refresh token
         $refreshToken = $this->createRefreshToken($user);
 
@@ -38,24 +38,27 @@ class TokenService
             'access_token' => $token->plainTextToken,
             'token_type' => 'Bearer',
             'expires_in' => self::TOKEN_EXPIRATION * 60,
-            'refresh_token' => $refreshToken->token,
+            'refresh_token' => $refreshToken,
             'refresh_token_expires_in' => self::REFRESH_TOKEN_EXPIRATION * 24 * 60 * 60,
         ];
     }
 
     /**
-     * Crée un refresh token
+     * Génère un refresh token opaque : seul son empreinte SHA-256 est persistée,
+     * la valeur en clair est retournée une seule fois au client.
      */
-    private function createRefreshToken(User $user): RefreshToken
+    private function createRefreshToken(User $user): string
     {
-        $token = Str::random(64);
-        
-        return RefreshToken::create([
+        $plainToken = Str::random(64);
+
+        RefreshToken::create([
             'user_id' => $user->id,
-            'token' => hash('sha256', $token),
+            'token' => hash('sha256', $plainToken),
             'expires_at' => now()->addDays(self::REFRESH_TOKEN_EXPIRATION),
             'revoked' => false,
         ]);
+
+        return $plainToken;
     }
 
     /**
@@ -64,23 +67,23 @@ class TokenService
     public function refreshToken(string $refreshToken, string $deviceName = 'default'): array
     {
         $hashedToken = hash('sha256', $refreshToken);
-        
+
         $refreshTokenModel = RefreshToken::where('token', $hashedToken)
             ->where('revoked', false)
             ->first();
 
-        if (!$refreshTokenModel) {
+        if (! $refreshTokenModel) {
             throw new \InvalidArgumentException('Le refresh token est invalide.');
         }
 
-        if (!$refreshTokenModel->isValid()) {
+        if (! $refreshTokenModel->isValid()) {
             throw new \InvalidArgumentException('Le refresh token a expiré ou a été révoqué.');
         }
 
         // Récupérer l'utilisateur
         $user = $refreshTokenModel->user;
 
-        if (!$user) {
+        if (! $user) {
             throw new \InvalidArgumentException('Utilisateur non trouvé.');
         }
 
@@ -98,7 +101,7 @@ class TokenService
     {
         // Révoquer les tokens Sanctum
         $user->tokens()->delete();
-        
+
         // Révoquer les refresh tokens
         RefreshToken::where('user_id', $user->id)->update(['revoked' => true]);
     }

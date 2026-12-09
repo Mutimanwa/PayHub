@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Identity\Models\ApiKey;
 use App\Domain\Merchant\Models\Company;
+use Database\Factories\ApiKeyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -12,87 +13,84 @@ class ApiKeyTest extends TestCase
     use RefreshDatabase;
 
     private Company $company;
+
     private ApiKey $apiKey;
 
     protected function setUp(): void
     {
         parent::setUp();
-        
+
         $this->company = Company::factory()->create();
         $this->apiKey = ApiKey::factory()->create([
             'company_id' => $this->company->id,
             'status' => 'active',
+            'rate_limit' => 5,
         ]);
     }
 
-    /** @test */
-    public function it_requires_api_key_for_protected_routes()
+    private function keyHeaders(): array
     {
-        $response = $this->getJson('/api/v1/providers');
-
-        $response->assertStatus(401)
-            ->assertJson([
-                'success' => false,
-                'message' => 'Non authentifié',
-            ]);
-    }
-
-    /** @test */
-    public function it_accepts_valid_api_key()
-    {
-        $response = $this->withHeaders([
+        return [
             'X-PUBLIC-KEY' => $this->apiKey->public_key,
-            'X-SECRET-KEY' => 'test_secret', // À adapter avec la vraie clé
-        ])->getJson('/api/v1/providers');
-
-        $response->assertStatus(200);
+            'X-SECRET-KEY' => ApiKeyFactory::TEST_SECRET,
+        ];
     }
 
-    /** @test */
-    public function it_rejects_invalid_api_key()
+    public function test_it_requires_api_key_for_protected_routes(): void
     {
-        $response = $this->withHeaders([
-            'X-PUBLIC-KEY' => 'invalid_public_key',
-            'X-SECRET-KEY' => 'invalid_secret',
-        ])->getJson('/api/v1/providers');
-
-        $response->assertStatus(401)
-            ->assertJson([
-                'success' => false,
-                'message' => 'Clé API invalide ou expirée',
-            ]);
+        $this->getJson('/api/v1/providers')
+            ->assertStatus(401)
+            ->assertJson(['success' => false, 'message' => 'Non authentifié']);
     }
 
-    /** @test */
-    public function it_rejects_revoked_api_key()
+    public function test_it_accepts_valid_api_key(): void
+    {
+        $this->withHeaders($this->keyHeaders())
+            ->getJson('/api/v1/providers')
+            ->assertStatus(200)
+            ->assertJson(['success' => true])
+            ->assertHeader('X-Request-Id');
+    }
+
+    public function test_it_rejects_invalid_api_key(): void
+    {
+        $this->withHeaders([
+            'X-PUBLIC-KEY' => 'pk_test_invalid_public_key',
+            'X-SECRET-KEY' => 'invalid_secret',
+        ])->getJson('/api/v1/providers')
+            ->assertStatus(401)
+            ->assertJson(['success' => false, 'message' => 'Clé API invalide ou expirée']);
+    }
+
+    public function test_it_rejects_revoked_api_key(): void
     {
         $this->apiKey->update(['status' => 'revoked']);
 
-        $response = $this->withHeaders([
-            'X-PUBLIC-KEY' => $this->apiKey->public_key,
-            'X-SECRET-KEY' => 'test_secret',
-        ])->getJson('/api/v1/providers');
-
-        $response->assertStatus(401)
-            ->assertJson([
-                'success' => false,
-                'message' => 'Clé API invalide ou expirée',
-            ]);
+        $this->withHeaders($this->keyHeaders())
+            ->getJson('/api/v1/providers')
+            ->assertStatus(401)
+            ->assertJson(['success' => false, 'message' => 'Clé API invalide ou expirée']);
     }
 
-    /** @test */
-    public function it_enforces_rate_limiting()
+    public function test_it_denies_api_key_without_required_scope(): void
     {
-        // Faire plusieurs requêtes rapidement
-        for ($i = 0; $i < 101; $i++) {
-            $response = $this->withHeaders([
-                'X-PUBLIC-KEY' => $this->apiKey->public_key,
-                'X-SECRET-KEY' => 'test_secret',
-            ])->getJson('/api/v1/providers');
+        $this->apiKey->update(['permissions' => ['view_payments']]);
 
-            if ($i >= 100) {
-                $response->assertStatus(429);
-            }
+        $this->withHeaders($this->keyHeaders())
+            ->getJson('/api/v1/providers')
+            ->assertStatus(403);
+    }
+
+    public function test_it_enforces_rate_limiting_per_api_key(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->withHeaders($this->keyHeaders())
+                ->getJson('/api/v1/providers')
+                ->assertStatus(200);
         }
+
+        $this->withHeaders($this->keyHeaders())
+            ->getJson('/api/v1/providers')
+            ->assertStatus(429);
     }
 }

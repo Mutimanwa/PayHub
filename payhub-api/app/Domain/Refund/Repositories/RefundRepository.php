@@ -3,10 +3,13 @@
 /**
  * Repository pour les remboursements
  */
+
 namespace App\Domain\Refund\Repositories;
 
+use App\Domain\Merchant\Models\Company;
 use App\Domain\Refund\Models\Refund;
 use App\Shared\Enums\RefundStatus;
+use App\Shared\Support\SqlExpression;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -100,52 +103,64 @@ class RefundRepository
      */
     public function getStatsForCompany(int $companyId): array
     {
-        $total = Refund::whereHas('payment', function ($query) use ($companyId) {
-            $query->where('company_id', $companyId);
-        })->count();
+        $base = fn () => Refund::withoutTenancy()
+            ->join('payments', 'payments.id', '=', 'refunds.payment_id')
+            ->where('payments.company_id', $companyId);
 
-        $successful = Refund::whereHas('payment', function ($query) use ($companyId) {
-            $query->where('company_id', $companyId);
-        })->where('status', RefundStatus::SUCCESS->value)->count();
+        $total = $base()->count();
+        $successful = (clone $base())->where('refunds.status', RefundStatus::SUCCESS->value)->count();
+        $pending = (clone $base())->whereIn('refunds.status', [RefundStatus::PENDING->value, RefundStatus::PROCESSING->value])->count();
+        $failed = (clone $base())->where('refunds.status', RefundStatus::FAILED->value)->count();
 
-        $pending = Refund::whereHas('payment', function ($query) use ($companyId) {
-            $query->where('company_id', $companyId);
-        })->whereIn('status', [RefundStatus::PENDING->value, RefundStatus::PROCESSING->value])->count();
+        $amountsByCurrency = (clone $base())
+            ->where('refunds.status', RefundStatus::SUCCESS->value)
+            ->selectRaw('COALESCE(refunds.currency, payments.currency) as currency, SUM(refunds.amount) as total_minor')
+            ->groupByRaw('COALESCE(refunds.currency, payments.currency)')
+            ->pluck('total_minor', 'currency')
+            ->map(fn ($v): int => (int) $v)
+            ->all();
 
-        $failed = Refund::whereHas('payment', function ($query) use ($companyId) {
-            $query->where('company_id', $companyId);
-        })->where('status', RefundStatus::FAILED->value)->count();
-
-        $totalAmount = Refund::whereHas('payment', function ($query) use ($companyId) {
-            $query->where('company_id', $companyId);
-        })->where('status', RefundStatus::SUCCESS->value)->sum('amount');
+        $defaultCurrency = (string) (Company::withoutTenancy()->whereKey($companyId)->value('default_currency') ?? 'EUR');
 
         return [
             'total_refunds' => $total,
             'successful_refunds' => $successful,
             'pending_refunds' => $pending,
             'failed_refunds' => $failed,
-            'total_amount' => $totalAmount,
+            'currency' => $defaultCurrency,
+            'total_amount' => $amountsByCurrency[$defaultCurrency] ?? 0,
+            'total_amount_by_currency' => $amountsByCurrency,
             'success_rate' => $total > 0 ? round(($successful / $total) * 100, 2) : 0,
         ];
     }
 
     /**
-     * Récupère les statistiques mensuelles
+     * Récupère les statistiques mensuelles par devise (unités mineures entières).
      */
     public function getMonthlyStats(int $companyId, int $months = 12): array
     {
         $startDate = now()->subMonths($months)->startOfMonth();
 
-        $stats = Refund::whereHas('payment', function ($query) use ($companyId) {
-            $query->where('company_id', $companyId);
-        })->where('status', RefundStatus::SUCCESS->value)
-            ->where('created_at', '>=', $startDate)
-            ->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as month, COUNT(*) as count, SUM(amount) as total')
-            ->groupBy('month')
+        return Refund::withoutTenancy()
+            ->join('payments', 'payments.id', '=', 'refunds.payment_id')
+            ->where('payments.company_id', $companyId)
+            ->where('refunds.status', RefundStatus::SUCCESS->value)
+            ->where('refunds.created_at', '>=', $startDate)
+            ->selectRaw(
+                SqlExpression::yearMonth('refunds.created_at').' as month, '
+                .'COALESCE(refunds.currency, payments.currency) as currency, '
+                .'COUNT(*) as count, SUM(refunds.amount) as total'
+            )
+            ->groupByRaw(SqlExpression::yearMonth('refunds.created_at').', COALESCE(refunds.currency, payments.currency)')
             ->orderBy('month', 'asc')
-            ->get();
-
-        return $stats->toArray();
+            ->get()
+            ->map(fn ($row): array => [
+                'month' => (string) $row->getAttribute('month'),
+                'currency' => (string) $row->getAttribute('currency'),
+                'count' => (int) $row->getAttribute('count'),
+                'total' => (int) $row->getAttribute('total'),
+            ])
+            ->values()
+            ->all();
     }
 }

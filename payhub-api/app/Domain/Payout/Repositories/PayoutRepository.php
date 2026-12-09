@@ -3,10 +3,13 @@
 /**
  * Repository pour les retraits
  */
+
 namespace App\Domain\Payout\Repositories;
 
+use App\Domain\Merchant\Models\Company;
 use App\Domain\Payout\Models\Payout;
 use App\Shared\Enums\PayoutStatus;
+use App\Shared\Support\SqlExpression;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -108,35 +111,50 @@ class PayoutRepository
         $failed = Payout::forCompany($companyId)
             ->where('status', PayoutStatus::FAILED->value)
             ->count();
-        $totalAmount = Payout::forCompany($companyId)
+
+        $amountsByCurrency = Payout::forCompany($companyId)
             ->where('status', PayoutStatus::COMPLETED->value)
-            ->sum('amount');
+            ->selectRaw('currency, SUM(amount) as total_minor')
+            ->groupBy('currency')
+            ->pluck('total_minor', 'currency')
+            ->map(fn ($v): int => (int) $v)
+            ->all();
+
+        $defaultCurrency = (string) (Company::withoutTenancy()->whereKey($companyId)->value('default_currency') ?? 'EUR');
 
         return [
             'total_payouts' => $total,
             'completed_payouts' => $completed,
             'pending_payouts' => $pending,
             'failed_payouts' => $failed,
-            'total_amount' => $totalAmount,
+            'currency' => $defaultCurrency,
+            'total_amount' => $amountsByCurrency[$defaultCurrency] ?? 0,
+            'total_amount_by_currency' => $amountsByCurrency,
             'success_rate' => $total > 0 ? round(($completed / $total) * 100, 2) : 0,
         ];
     }
 
     /**
-     * Récupère le montant total des retraits par mois
+     * Récupère le montant total des retraits par mois et par devise (unités mineures entières).
      */
     public function getMonthlyStats(int $companyId, int $months = 12): array
     {
         $startDate = now()->subMonths($months)->startOfMonth();
 
-        $stats = Payout::forCompany($companyId)
+        return Payout::forCompany($companyId)
             ->where('status', PayoutStatus::COMPLETED->value)
             ->where('processed_at', '>=', $startDate)
-            ->selectRaw('DATE_FORMAT(processed_at, "%Y-%m") as month, COUNT(*) as count, SUM(amount) as total')
-            ->groupBy('month')
+            ->selectRaw(SqlExpression::yearMonth('processed_at').' as month, currency, COUNT(*) as count, SUM(amount) as total')
+            ->groupBy('month', 'currency')
             ->orderBy('month', 'asc')
-            ->get();
-
-        return $stats->toArray();
+            ->get()
+            ->map(fn ($row): array => [
+                'month' => (string) $row->getAttribute('month'),
+                'currency' => (string) $row->getAttribute('currency'),
+                'count' => (int) $row->getAttribute('count'),
+                'total' => (int) $row->getAttribute('total'),
+            ])
+            ->values()
+            ->all();
     }
 }

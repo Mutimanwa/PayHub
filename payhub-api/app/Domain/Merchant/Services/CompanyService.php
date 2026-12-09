@@ -4,12 +4,15 @@
  * Service de gestion des entreprises
  * Gère la création, la mise à jour et la gestion des entreprises
  */
+
 namespace App\Domain\Merchant\Services;
 
+use App\Domain\Merchant\Events\CompanySuspended;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Merchant\Repositories\CompanyRepository;
 use App\Domain\Merchant\Repositories\CompanySettingRepository;
 use App\Shared\Enums\CompanyStatus;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Validation\ValidationException;
 
 class CompanyService
@@ -37,16 +40,18 @@ class CompanyService
         // Créer l'entreprise
         $company = $this->companyRepository->create($data);
 
-        // Créer les paramètres par défaut
-        $this->settingRepository->updateOrCreate($company->id, [
-            'timezone' => $data['timezone'] ?? config('app.timezone'),
-            'currency' => $data['default_currency'] ?? 'EUR',
-            'language' => $data['language'] ?? config('app.locale'),
-            'notifications_enabled' => true,
-        ]);
+        // Initialiser les ressources internes dans le contexte de la NOUVELLE entreprise,
+        // même si l'appelant était un administrateur positionné sur un autre tenant.
+        app(TenantContext::class)->runForCompany($company, function () use ($company, $data): void {
+            $this->settingRepository->updateOrCreate($company->id, [
+                'timezone' => $data['timezone'] ?? config('app.timezone'),
+                'currency' => $data['default_currency'] ?? 'EUR',
+                'language' => $data['language'] ?? config('app.locale'),
+                'notifications_enabled' => true,
+            ]);
 
-        // Créer le wallet par défaut
-        $this->createDefaultWallet($company);
+            $this->createDefaultWallet($company);
+        });
 
         return $company;
     }
@@ -97,9 +102,9 @@ class CompanyService
     /**
      * Suspend une entreprise
      */
-    public function suspendCompany(Company $company, string $reason = null): void
+    public function suspendCompany(Company $company, ?string $reason = null): void
     {
-        if (!$company->isActive()) {
+        if (! $company->isActive()) {
             throw ValidationException::withMessages([
                 'status' => ['Seules les entreprises actives peuvent être suspendues.'],
             ]);
@@ -107,8 +112,7 @@ class CompanyService
 
         $company->suspend();
 
-        // TODO: Envoyer une notification de suspension
-        // TODO: Journaliser l'action
+        CompanySuspended::dispatch((int) $company->id, $reason);
     }
 
     /**
@@ -116,7 +120,7 @@ class CompanyService
      */
     public function reactivateCompany(Company $company): void
     {
-        if (!$company->isSuspended()) {
+        if (! $company->isSuspended()) {
             throw ValidationException::withMessages([
                 'status' => ['Seules les entreprises suspendues peuvent être réactivées.'],
             ]);
@@ -148,11 +152,7 @@ class CompanyService
      */
     public function getCompanyStats(int $companyId): array
     {
-        $company = $this->companyRepository->findById($companyId);
-
-        if (!$company) {
-            throw new \InvalidArgumentException('Entreprise non trouvée.');
-        }
+        $company = Company::findOrFail($companyId);
 
         return $this->companyRepository->getStats($company);
     }

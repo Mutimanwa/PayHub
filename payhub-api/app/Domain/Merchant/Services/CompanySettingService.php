@@ -3,6 +3,7 @@
 /**
  * Service de gestion des paramètres d'entreprise
  */
+
 namespace App\Domain\Merchant\Services;
 
 use App\Domain\Merchant\Models\Company;
@@ -22,7 +23,7 @@ class CompanySettingService
     {
         $settings = $this->settingRepository->getByCompanyId($company->id);
 
-        if (!$settings) {
+        if (! $settings) {
             // Créer des paramètres par défaut
             $settings = $this->settingRepository->updateOrCreate($company->id, [
                 'timezone' => config('app.timezone'),
@@ -113,6 +114,7 @@ class CompanySettingService
     public function getWebhookUrl(Company $company): ?string
     {
         $settings = $this->getSettings($company);
+
         return $settings->webhook_url;
     }
 }

@@ -4,17 +4,21 @@
  * Modèle représentant un journal d'audit
  * Trace toutes les actions importantes du système
  */
+
 namespace App\Domain\Audit\Models;
 
 use App\Domain\Identity\Models\User;
 use App\Domain\Merchant\Models\Company;
 use App\Shared\Enums\AuditAction;
 use App\Shared\Enums\AuditResourceType;
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AuditLog extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -36,6 +40,7 @@ class AuditLog extends Model
         'action' => AuditAction::class,
         'resource_type' => AuditResourceType::class,
         'payload' => 'array',
+        'created_at' => 'datetime',
     ];
 
     /**
@@ -45,6 +50,8 @@ class AuditLog extends Model
 
     /**
      * Relation : Le log appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -53,6 +60,8 @@ class AuditLog extends Model
 
     /**
      * Relation : Le log a été créé par un utilisateur
+     *
+     * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
@@ -98,7 +107,7 @@ class AuditLog extends Model
     {
         $modelClass = $this->getResourceModelClass();
 
-        if (!$modelClass) {
+        if (! $modelClass) {
             return null;
         }
 
@@ -110,7 +119,7 @@ class AuditLog extends Model
      */
     private function getResourceModelClass(): ?string
     {
-        return match($this->resource_type) {
+        return match ($this->resource_type) {
             AuditResourceType::USER => 'App\Domain\Identity\Models\User',
             AuditResourceType::COMPANY => 'App\Domain\Merchant\Models\Company',
             AuditResourceType::API_KEY => 'App\Domain\Identity\Models\ApiKey',
@@ -194,5 +203,15 @@ class AuditLog extends Model
         return $query->where('action', 'LIKE', "%{$search}%")
             ->orWhere('resource_type', 'LIKE', "%{$search}%")
             ->orWhere('ip_address', 'LIKE', "%{$search}%");
+    }
+
+    public function tenancyAutoFillCompanyId(): bool
+    {
+        return false;
+    }
+
+    public function tenancyStrictOnCreate(): bool
+    {
+        return false;
     }
 }

@@ -3,6 +3,7 @@
 /**
  * Repository pour les notifications
  */
+
 namespace App\Domain\Notification\Repositories;
 
 use App\Domain\Notification\Models\Notification;

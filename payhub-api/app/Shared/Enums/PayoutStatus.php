@@ -3,6 +3,7 @@
 /**
  * Statuts possibles pour un retrait (payout)
  */
+
 namespace App\Shared\Enums;
 
 enum PayoutStatus: string
@@ -18,7 +19,7 @@ enum PayoutStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PENDING => 'En attente',
             self::PROCESSING => 'En traitement',
             self::COMPLETED => 'Terminé',

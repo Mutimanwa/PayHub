@@ -3,6 +3,7 @@
 /**
  * Statuts possibles pour une notification
  */
+
 namespace App\Shared\Enums;
 
 enum NotificationStatus: string
@@ -18,7 +19,7 @@ enum NotificationStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PENDING => 'En attente',
             self::SENT => 'Envoyée',
             self::DELIVERED => 'Livrée',

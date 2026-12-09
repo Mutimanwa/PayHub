@@ -3,6 +3,7 @@
 /**
  * Statuts des alertes de fraude
  */
+
 namespace App\Shared\Enums;
 
 enum FraudAlertStatus: string
@@ -17,7 +18,7 @@ enum FraudAlertStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PENDING => 'En attente de revue',
             self::REVIEWED => 'Revue effectuée',
             self::CONFIRMED => 'Fraude confirmée',

@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la configuration d'un fournisseur
  */
+
 namespace App\Application\Http\Requests\Provider;
 
 use Illuminate\Foundation\Http\FormRequest;
@@ -17,6 +18,7 @@ class ConfigureCompanyProviderRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'provider_id' => ['nullable', 'integer', 'exists:providers,id'],
             'credentials' => ['nullable', 'array'],
             'credentials.client_id' => ['nullable', 'string'],
             'credentials.client_secret' => ['nullable', 'string'],

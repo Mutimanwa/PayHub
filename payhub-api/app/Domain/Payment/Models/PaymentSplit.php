@@ -4,13 +4,17 @@
  * Modèle représentant un paiement fractionné
  * Permet de répartir un paiement entre plusieurs bénéficiaires
  */
+
 namespace App\Domain\Payment\Models;
 
+use App\Shared\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PaymentSplit extends Model
 {
+    use BelongsToCompany;
+
     /**
      * Les attributs qui peuvent être assignés en masse
      */
@@ -26,14 +30,19 @@ class PaymentSplit extends Model
     /**
      * Les attributs qui doivent être castés
      */
+    public $timestamps = false;
+
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
         'percentage' => 'decimal:2',
         'completed_at' => 'datetime',
+        'created_at' => 'datetime',
     ];
 
     /**
      * Relation : Le split appartient à un paiement
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {
@@ -73,5 +82,10 @@ class PaymentSplit extends Model
     public function scopeCompleted($query)
     {
         return $query->where('status', 'completed');
+    }
+
+    public function tenancyRelationPath(): ?string
+    {
+        return 'payment';
     }
 }

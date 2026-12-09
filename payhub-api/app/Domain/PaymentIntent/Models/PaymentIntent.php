@@ -4,12 +4,14 @@
  * Modèle représentant une intention de paiement
  * Crée un tunnel de paiement sécurisé avant la transaction finale
  */
+
 namespace App\Domain\PaymentIntent\Models;
 
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Provider\Models\Provider;
 use App\Shared\Enums\PaymentIntentStatus;
+use App\Shared\Tenancy\BelongsToCompany;
 use App\Shared\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,7 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PaymentIntent extends Model
 {
-    use HasUuid, SoftDeletes;
+    use BelongsToCompany, HasUuid, SoftDeletes;
 
     /**
      * Les attributs qui peuvent être assignés en masse
@@ -43,7 +45,7 @@ class PaymentIntent extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'integer',
         'status' => PaymentIntentStatus::class,
         'payment_method_types' => 'array',
         'metadata' => 'array',
@@ -61,6 +63,8 @@ class PaymentIntent extends Model
 
     /**
      * Relation : L'intention appartient à une entreprise
+     *
+     * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
     {
@@ -69,6 +73,8 @@ class PaymentIntent extends Model
 
     /**
      * Relation : L'intention est liée à un fournisseur
+     *
+     * @return BelongsTo<Provider, $this>
      */
     public function provider(): BelongsTo
     {
@@ -77,6 +83,8 @@ class PaymentIntent extends Model
 
     /**
      * Relation : L'intention est liée à un paiement final
+     *
+     * @return BelongsTo<Payment, $this>
      */
     public function payment(): BelongsTo
     {
@@ -96,7 +104,7 @@ class PaymentIntent extends Model
      */
     public function isValid(): bool
     {
-        return $this->status->canBeConfirmed() 
+        return $this->status->canBeConfirmed()
             && ($this->expires_at === null || $this->expires_at->isFuture());
     }
 
@@ -139,7 +147,7 @@ class PaymentIntent extends Model
     /**
      * Marque l'intention comme échouée
      */
-    public function markAsFailed(string $reason = null): void
+    public function markAsFailed(?string $reason = null): void
     {
         $this->update([
             'status' => PaymentIntentStatus::FAILED->value,
@@ -150,7 +158,7 @@ class PaymentIntent extends Model
     /**
      * Marque l'intention comme annulée
      */
-    public function markAsCancelled(string $reason = null): void
+    public function markAsCancelled(?string $reason = null): void
     {
         $this->update([
             'status' => PaymentIntentStatus::CANCELLED->value,
@@ -175,7 +183,7 @@ class PaymentIntent extends Model
      */
     public function generateClientSecret(): string
     {
-        $this->client_secret = 'pi_secret_' . md5($this->uuid . config('app.key'));
+        $this->client_secret = 'pi_secret_'.md5($this->uuid.config('app.key'));
         $this->save();
 
         return $this->client_secret;

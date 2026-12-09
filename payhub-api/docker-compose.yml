@@ -1,78 +1,142 @@
-version: '3.8'
+name: payhub
+
+x-app-env: &app-env
+  APP_ENV: local
+  APP_DEBUG: "true"
+  APP_URL: http://localhost:8000
+  DB_CONNECTION: mysql
+  DB_HOST: db
+  DB_PORT: 3306
+  DB_DATABASE: ${DB_DATABASE:-payhub}
+  DB_USERNAME: ${DB_USERNAME:-payhub}
+  DB_PASSWORD: ${DB_PASSWORD:-payhub_local_secret}
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  CACHE_STORE: redis
+  QUEUE_CONNECTION: redis
+  SESSION_DRIVER: database
+  PAYHUB_SUPERADMIN_EMAIL: ${PAYHUB_SUPERADMIN_EMAIL:-admin@payhub.local}
+  PAYHUB_SUPERADMIN_PASSWORD: ${PAYHUB_SUPERADMIN_PASSWORD:-ChangeMe!LocalOnly2026}
+  PAYHUB_SEED_DEMO: ${PAYHUB_SEED_DEMO:-true}
 
 services:
   app:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: payhub-app
     restart: unless-stopped
     working_dir: /var/www/html
     volumes:
       - ./:/var/www/html
-      - ./storage:/var/www/html/storage
+      - vendor_data:/var/www/html/vendor
     ports:
-      - "8000:8000"
-    depends_on:
-      - db
-      - redis
+      - "${APP_PORT:-8000}:8000"
     environment:
-      - APP_ENV=local
-      - APP_DEBUG=true
-      - DB_CONNECTION=mysql
-      - DB_HOST=db
-      - DB_PORT=3306
-      - DB_DATABASE=payhub_db
-      - DB_USERNAME=root
-      - DB_PASSWORD=root
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
+      <<: *app-env
+      AUTO_MIGRATE: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - payhub-network
+
+  queue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    working_dir: /var/www/html
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=90", "--sleep=3"]
+    volumes:
+      - ./:/var/www/html
+      - vendor_data:/var/www/html/vendor
+    environment: *app-env
+    depends_on:
+      app:
+        condition: service_started
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - payhub-network
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    working_dir: /var/www/html
+    command: ["php", "artisan", "schedule:work"]
+    volumes:
+      - ./:/var/www/html
+      - vendor_data:/var/www/html/vendor
+    environment: *app-env
+    depends_on:
+      app:
+        condition: service_started
+      db:
+        condition: service_healthy
     networks:
       - payhub-network
 
   db:
     image: mysql:8.0
-    container_name: payhub-db
     restart: unless-stopped
     environment:
-      - MYSQL_ROOT_PASSWORD=root
-      - MYSQL_DATABASE=payhub_db
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-payhub_root_local_secret}
+      MYSQL_DATABASE: ${DB_DATABASE:-payhub}
+      MYSQL_USER: ${DB_USERNAME:-payhub}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-payhub_local_secret}
     ports:
-      - "3306:3306"
+      - "${DB_EXPOSE_PORT:-3306}:3306"
     volumes:
       - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p$${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     networks:
       - payhub-network
 
   redis:
     image: redis:7-alpine
-    container_name: payhub-redis
     restart: unless-stopped
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     networks:
       - payhub-network
 
+  # Outil d'administration optionnel : docker compose --profile tools up -d
   phpmyadmin:
-    image: phpmyadmin/phpmyadmin
-    container_name: payhub-phpmyadmin
+    image: phpmyadmin/phpmyadmin:5-apache
+    profiles: ["tools"]
     restart: unless-stopped
     environment:
-      - PMA_HOST=db
-      - PMA_PORT=3306
-      - UPLOAD_LIMIT=100M
+      PMA_HOST: db
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 100M
     ports:
-      - "8080:80"
+      - "${PHPMYADMIN_PORT:-8080}:80"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     networks:
       - payhub-network
 
 volumes:
   db_data:
   redis_data:
+  vendor_data:
 
 networks:
   payhub-network:

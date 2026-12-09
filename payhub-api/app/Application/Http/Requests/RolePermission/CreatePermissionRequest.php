@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la création d'une permission
  */
+
 namespace App\Application\Http\Requests\RolePermission;
 
 use Illuminate\Foundation\Http\FormRequest;

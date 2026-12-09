@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la mise à jour des paramètres d'entreprise
  */
+
 namespace App\Application\Http\Requests\Merchant;
 
 use Illuminate\Foundation\Http\FormRequest;

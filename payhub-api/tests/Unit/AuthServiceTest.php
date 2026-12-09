@@ -20,8 +20,7 @@ class AuthServiceTest extends TestCase
         $this->authService = app(AuthService::class);
     }
 
-    /** @test */
-    public function it_can_register_a_user()
+    public function test_it_can_register_a_user(): void
     {
         $data = [
             'first_name' => 'John',
@@ -40,8 +39,7 @@ class AuthServiceTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'john@example.com']);
     }
 
-    /** @test */
-    public function it_throws_exception_when_email_is_already_taken()
+    public function test_it_throws_exception_when_email_is_already_taken(): void
     {
         // Créer un utilisateur existant
         User::factory()->create(['email' => 'john@example.com']);
@@ -60,8 +58,7 @@ class AuthServiceTest extends TestCase
         $this->authService->register($data);
     }
 
-    /** @test */
-    public function it_can_authenticate_a_user()
+    public function test_it_can_authenticate_a_user(): void
     {
         $user = User::factory()->create([
             'email' => 'john@example.com',
@@ -76,8 +73,7 @@ class AuthServiceTest extends TestCase
         $this->assertEquals($user->id, $authenticatedUser->id);
     }
 
-    /** @test */
-    public function it_throws_exception_for_invalid_credentials()
+    public function test_it_throws_exception_for_invalid_credentials(): void
     {
         User::factory()->create([
             'email' => 'john@example.com',
@@ -93,8 +89,7 @@ class AuthServiceTest extends TestCase
         ]);
     }
 
-    /** @test */
-    public function it_throws_exception_when_user_is_blocked()
+    public function test_it_throws_exception_when_user_is_blocked(): void
     {
         $user = User::factory()->blocked()->create([
             'email' => 'john@example.com',

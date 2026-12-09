@@ -2,8 +2,13 @@
 
 namespace Tests\Unit;
 
+use App\Domain\Checkout\Models\CheckoutSession;
 use App\Domain\Checkout\Services\CheckoutSessionService;
+use App\Domain\Merchant\Models\Company;
+use App\Domain\PaymentIntent\Models\PaymentIntent;
 use App\Domain\PaymentIntent\Services\PaymentIntentService;
+use App\Shared\Enums\CheckoutStatus;
+use App\Shared\Enums\PaymentIntentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -11,35 +16,40 @@ class CheckoutAndIntentTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_checkout_session_service_can_create_a_session(): void
+    public function test_it_creates_a_checkout_session_and_its_payment(): void
     {
-        $service = new CheckoutSessionService();
+        $company = Company::factory()->create();
 
-        $session = $service->createSession([
-            'company_id' => 1,
-            'payment_id' => 2,
-            'amount' => 100,
-            'currency' => 'XOF',
-            'status' => 'pending',
+        $session = app(CheckoutSessionService::class)->createSession($company, [
+            'amount' => 4_990,
+            'currency' => 'EUR',
+            'customer_email' => 'buyer@example.com',
+            'success_url' => 'https://shop.example.com/success',
+            'cancel_url' => 'https://shop.example.com/cancel',
         ]);
 
-        $this->assertNotNull($session->id);
-        $this->assertSame('pending', $session->status);
+        $this->assertInstanceOf(CheckoutSession::class, $session);
+        $this->assertSame(CheckoutStatus::CREATED, $session->status);
+        $this->assertNotNull($session->payment_id);
+        $this->assertNotEmpty($session->token);
+        $this->assertDatabaseHas('checkout_sessions', ['id' => $session->id, 'company_id' => $company->id]);
+        $this->assertDatabaseHas('payments', ['id' => $session->payment_id, 'company_id' => $company->id]);
     }
 
-    public function test_payment_intent_service_can_create_an_intent(): void
+    public function test_it_creates_a_payment_intent_with_client_secret(): void
     {
-        $service = new PaymentIntentService();
+        $company = Company::factory()->create();
 
-        $intent = $service->createIntent([
-            'company_id' => 1,
-            'payment_id' => 2,
-            'amount' => 100,
-            'currency' => 'XOF',
-            'status' => 'requires_payment_method',
+        $intent = app(PaymentIntentService::class)->createIntent($company, [
+            'amount' => 12_000,
+            'currency' => 'EUR',
+            'payment_method_types' => ['card'],
         ]);
 
-        $this->assertNotNull($intent->id);
-        $this->assertSame('requires_payment_method', $intent->status);
+        $this->assertInstanceOf(PaymentIntent::class, $intent);
+        $this->assertSame(PaymentIntentStatus::CREATED, $intent->status);
+        $this->assertStringStartsWith('pi_secret_', $intent->client_secret);
+        $this->assertNotNull($intent->provider_id);
+        $this->assertDatabaseHas('payment_intents', ['id' => $intent->id, 'company_id' => $company->id]);
     }
 }

@@ -3,6 +3,7 @@
 /**
  * Statuts des fournisseurs
  */
+
 namespace App\Shared\Enums;
 
 enum ProviderStatus: string
@@ -17,7 +18,7 @@ enum ProviderStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::ACTIVE => 'Actif',
             self::INACTIVE => 'Inactif',
             self::MAINTENANCE => 'En maintenance',

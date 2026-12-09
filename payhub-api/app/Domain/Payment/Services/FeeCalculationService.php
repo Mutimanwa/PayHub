@@ -1,77 +1,64 @@
 <?php
 
+declare(strict_types=1);
+
 /**
- * Service de calcul des frais
- * Calcule les frais de transaction selon les règles configurées
+ * Service public unique de calcul des frais (M3 — point d'entrée unifié).
+ *
+ * Moteur de paiement, PaymentIntents, Checkout, Abonnements et API `/fees/calculate`
+ * passent tous par ce service, qui délègue l'arithmétique exacte (bcmath / Money)
+ * à `FeeCalculator`. Règles respectées : `is_active`, spécificité (entreprise → PSP →
+ * méthode → priorité), devise stricte ISO 4217, plancher/plafond min/max, net >= 0.
  */
+
 namespace App\Domain\Payment\Services;
 
+use App\Domain\Fee\Calculators\FeeCalculator;
 use App\Domain\Merchant\Models\Company;
 use App\Domain\Provider\Models\Provider;
+use App\Shared\Enums\FeeType;
+use App\Shared\Support\Money;
 
 class FeeCalculationService
 {
+    public function __construct(
+        private readonly FeeCalculator $feeCalculator
+    ) {}
+
     /**
-     * Calcule les frais pour un montant donné
+     * @return array{percentage: string, percentage_rate: string, fixed_amount: int, percentage_fee: int, fixed_fee: int, total: int, net_amount: int, currency: string, rule_id: int|null, total_formatted: string, net_amount_formatted: string}
      */
-    public function calculateFee(float $amount, Company $company, ?Provider $provider = null): array
-    {
-        // Récupérer la règle de frais
-        $feeRule = $this->getFeeRule($company, $provider);
-
-        // Calculer les frais
-        $percentageFee = $amount * ($feeRule['percentage'] / 100);
-        $fixedFee = $feeRule['fixed_amount'];
-        $totalFee = $percentageFee + $fixedFee;
-
-        // Arrondir à 2 décimales
-        $totalFee = round($totalFee, 2);
-
-        return [
-            'percentage' => $feeRule['percentage'],
-            'fixed_amount' => $feeRule['fixed_amount'],
-            'percentage_fee' => round($percentageFee, 2),
-            'fixed_fee' => round($fixedFee, 2),
-            'total' => $totalFee,
-            'net_amount' => round($amount - $totalFee, 2),
-        ];
+    public function calculateFee(
+        int|Money $amount,
+        Company $company,
+        ?Provider $provider = null,
+        ?string $currency = null,
+        ?string $paymentMethod = null,
+        string $type = FeeType::TRANSACTION->value,
+    ): array {
+        return $this->feeCalculator->calculateTransactionFee(
+            $amount,
+            $company,
+            $provider,
+            $type,
+            $currency,
+            $paymentMethod,
+        );
     }
 
     /**
-     * Récupère la règle de frais applicable
+     * Alias explicite pour les appelants orientés transaction.
+     *
+     * @return array{percentage: string, percentage_rate: string, fixed_amount: int, percentage_fee: int, fixed_fee: int, total: int, net_amount: int, currency: string, rule_id: int|null, total_formatted: string, net_amount_formatted: string}
      */
-    private function getFeeRule(Company $company, ?Provider $provider = null): array
-    {
-        // Chercher une règle spécifique (company + provider)
-        if ($provider) {
-            $rule = \App\Domain\Fee\Models\FeeRule::where('company_id', $company->id)
-                ->where('provider_id', $provider->id)
-                ->first();
-
-            if ($rule) {
-                return [
-                    'percentage' => $rule->percentage,
-                    'fixed_amount' => $rule->fixed_amount,
-                ];
-            }
-        }
-
-        // Chercher une règle spécifique à l'entreprise
-        $rule = \App\Domain\Fee\Models\FeeRule::where('company_id', $company->id)
-            ->whereNull('provider_id')
-            ->first();
-
-        if ($rule) {
-            return [
-                'percentage' => $rule->percentage,
-                'fixed_amount' => $rule->fixed_amount,
-            ];
-        }
-
-        // Règle par défaut (configuration globale)
-        return [
-            'percentage' => config('payhub.fees.default_percentage', 2.5),
-            'fixed_amount' => config('payhub.fees.default_fixed', 0.30),
-        ];
+    public function calculateTransactionFee(
+        int|Money $amount,
+        Company $company,
+        ?Provider $provider = null,
+        string $type = FeeType::TRANSACTION->value,
+        ?string $currency = null,
+        ?string $paymentMethod = null,
+    ): array {
+        return $this->calculateFee($amount, $company, $provider, $currency, $paymentMethod, $type);
     }
 }

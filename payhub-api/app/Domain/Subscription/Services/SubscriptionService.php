@@ -4,6 +4,7 @@
  * Service de gestion des abonnements
  * Gère la création, le renouvellement et l'annulation des abonnements
  */
+
 namespace App\Domain\Subscription\Services;
 
 use App\Domain\Merchant\Models\Company;
@@ -12,12 +13,12 @@ use App\Domain\Payment\Services\PaymentEngineService;
 use App\Domain\Subscription\Models\Subscription;
 use App\Domain\Subscription\Models\SubscriptionInvoice;
 use App\Domain\Subscription\Repositories\SubscriptionRepository;
+use App\Shared\Database\Transactions;
 use App\Shared\Enums\PaymentStatus;
 use App\Shared\Enums\SubscriptionInterval;
 use App\Shared\Enums\SubscriptionStatus;
+use App\Shared\Rules\MinorAmount;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class SubscriptionService
@@ -32,7 +33,7 @@ class SubscriptionService
      */
     public function createSubscription(Company $company, array $data): Subscription
     {
-        return DB::transaction(function () use ($company, $data) {
+        return Transactions::run(function () use ($company, $data) {
             // Valider les données
             $validated = $this->validateSubscriptionData($data);
 
@@ -76,13 +77,13 @@ class SubscriptionService
                 'currency' => $validated['currency'] ?? $company->default_currency ?? 'EUR',
                 'interval' => $validated['interval'],
                 'interval_count' => $validated['interval_count'] ?? 1,
-                'status' => $validated['trial_days'] > 0 
-                    ? SubscriptionStatus::TRIAL->value 
+                'status' => $validated['trial_days'] > 0
+                    ? SubscriptionStatus::TRIAL->value
                     : SubscriptionStatus::PENDING->value,
                 'starts_at' => now(),
                 'expires_at' => $this->calculateExpiryDate($validated['interval'], $validated['interval_count'] ?? 1),
-                'trial_ends_at' => $validated['trial_days'] > 0 
-                    ? now()->addDays($validated['trial_days']) 
+                'trial_ends_at' => $validated['trial_days'] > 0
+                    ? now()->addDays($validated['trial_days'])
                     : null,
                 'metadata' => $validated['metadata'] ?? null,
             ];
@@ -107,8 +108,8 @@ class SubscriptionService
             'customer_id' => ['required', 'string', 'max:255'],
             'plan_id' => ['required', 'string', 'max:255'],
             'plan_name' => ['nullable', 'string', 'max:255'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'currency' => ['nullable', 'string', 'size:3'],
+            'amount' => ['required', 'integer', MinorAmount::positive()],
+            'currency' => ['nullable', 'string', 'regex:/^[A-Z]{3}$/'],
             'interval' => ['required', 'string', 'in:daily,weekly,monthly,quarterly,yearly'],
             'interval_count' => ['nullable', 'integer', 'min:1'],
             'trial_days' => ['nullable', 'integer', 'min:0'],
@@ -136,12 +137,13 @@ class SubscriptionService
     private function calculateExpiryDate(string $interval, int $intervalCount): Carbon
     {
         $intervalEnum = SubscriptionInterval::tryFrom($interval);
-        
-        if (!$intervalEnum) {
+
+        if (! $intervalEnum) {
             return now()->addMonths(1);
         }
 
         $days = $intervalEnum->days() * $intervalCount;
+
         return now()->addDays($days);
     }
 
@@ -151,7 +153,7 @@ class SubscriptionService
     public function createInvoice(Subscription $subscription): SubscriptionInvoice
     {
         $periodStart = now();
-        $periodEnd = $subscription->getCurrentPeriodEnd() ?? $periodStart->copy()->addDays(30);
+        $periodEnd = ($subscription->getCurrentPeriodEnd() ?? $periodStart)->copy()->addDays(30);
 
         $invoiceData = [
             'subscription_id' => $subscription->id,
@@ -172,7 +174,7 @@ class SubscriptionService
      */
     private function generateInvoiceNumber(): string
     {
-        return 'INV-' . date('Y') . '-' . str_pad(rand(1, 99999), 5, '0', STR_PAD_LEFT);
+        return 'INV-'.date('Y').'-'.str_pad((string) rand(1, 99999), 5, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -180,59 +182,118 @@ class SubscriptionService
      */
     public function processInvoicePayment(SubscriptionInvoice $invoice, array $paymentData): array
     {
-        return DB::transaction(function () use ($invoice, $paymentData) {
-            if (!$invoice->canBePaid()) {
-                return [
-                    'success' => false,
-                    'error' => 'Cette facture ne peut pas être payée.',
-                ];
+        // 1. Création/réutilisation du paiement local sous verrou, sans appel réseau.
+        $prepared = Transactions::run(function () use ($invoice, $paymentData): array {
+            $locked = SubscriptionInvoice::withoutTenancy()->whereKey($invoice->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->payment_id !== null && $locked->canBePaid()) {
+                $existing = Payment::withoutTenancy()->find((int) $locked->payment_id);
+                if ($existing !== null && ! $existing->isFinal()) {
+                    return ['invoice' => $locked, 'payment' => $existing];
+                }
             }
 
-            // Créer le paiement
+            if (! $locked->canBePaid()) {
+                return ['error' => true];
+            }
+
             $payment = $this->paymentEngineService->createPayment([
-                'company_id' => $invoice->subscription->company_id,
-                'amount' => $invoice->amount,
-                'currency' => $invoice->currency,
+                'company_id' => $locked->subscription->company_id,
+                'amount' => $locked->amount,
+                'currency' => $locked->currency,
                 'customer_email' => $paymentData['customer_email'] ?? null,
                 'customer_name' => $paymentData['customer_name'] ?? null,
                 'metadata' => [
                     'subscription_invoice' => true,
-                    'invoice_number' => $invoice->invoice_number,
+                    'invoice_id' => $locked->id,
+                    'invoice_number' => $locked->invoice_number,
                 ],
             ]);
 
-            // Traiter le paiement
-            $result = $this->paymentEngineService->processPayment($payment);
+            $locked->update(['payment_id' => $payment->id]);
 
-            if ($result['success']) {
-                // Marquer la facture comme payée
-                $invoice->markAsPaid($payment->id);
+            return ['invoice' => $locked, 'payment' => $payment];
+        });
 
-                // Mettre à jour l'abonnement
-                $subscription = $invoice->subscription;
-                $subscription->activate();
-
-                // Créer la prochaine facture
-                $this->createInvoice($subscription);
-
-                return [
-                    'success' => true,
-                    'payment' => $payment,
-                    'invoice' => $invoice,
-                ];
-            }
-
+        if (isset($prepared['error'])) {
             return [
                 'success' => false,
-                'error' => 'Le paiement a échoué.',
+                'error' => 'Cette facture ne peut pas être payée.',
             ];
+        }
+
+        /** @var SubscriptionInvoice $invoice */
+        $invoice = $prepared['invoice'];
+        /** @var Payment $payment */
+        $payment = $prepared['payment'];
+
+        // 2. Appel PSP HORS transaction SQL (M3).
+        $processedPayment = $this->paymentEngineService->processPayment($payment);
+
+        if ($processedPayment->status === PaymentStatus::SUCCESS) {
+            $invoice = $this->settleInvoiceForPayment($processedPayment) ?? $invoice->refresh();
+
+            return [
+                'success' => true,
+                'pending' => false,
+                'payment' => $processedPayment,
+                'invoice' => $invoice,
+            ];
+        }
+
+        if ($processedPayment->isProcessing()) {
+            return [
+                'success' => true,
+                'pending' => true,
+                'payment' => $processedPayment,
+                'invoice' => $invoice->refresh(),
+                'payment_action' => $processedPayment->metadata['_gateway_action'] ?? null,
+            ];
+        }
+
+        return [
+            'success' => false,
+            'error' => 'Le paiement a échoué.',
+            'payment' => $processedPayment,
+        ];
+    }
+
+    /**
+     * Solde la facture d'abonnement liée à un paiement confirmé (appel synchrone ou webhook M3).
+     */
+    public function settleInvoiceForPayment(Payment $payment): ?SubscriptionInvoice
+    {
+        return Transactions::run(function () use ($payment): ?SubscriptionInvoice {
+            $invoice = SubscriptionInvoice::withoutTenancy()
+                ->where('payment_id', (int) $payment->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $invoice instanceof SubscriptionInvoice) {
+                $invoiceId = $payment->metadata['invoice_id'] ?? null;
+                $invoice = is_numeric($invoiceId)
+                    ? SubscriptionInvoice::withoutTenancy()->whereKey((int) $invoiceId)->lockForUpdate()->first()
+                    : null;
+            }
+
+            if (! $invoice instanceof SubscriptionInvoice || ! $invoice->canBePaid()) {
+                return $invoice;
+            }
+
+            $invoice->markAsPaid((int) $payment->id);
+
+            $subscription = $invoice->subscription;
+            $subscription->activate();
+            $this->createInvoice($subscription);
+
+            return $invoice->refresh();
         });
     }
 
     /**
      * Annule un abonnement
      */
-    public function cancelSubscription(Subscription $subscription, string $reason = null): void
+    public function cancelSubscription(Subscription $subscription, ?string $reason = null): void
     {
         $subscription->cancel($reason);
     }
@@ -265,6 +326,7 @@ class SubscriptionService
                             'action' => 'cancelled',
                             'reason' => 'Impaysé depuis plus de 30 jours',
                         ];
+
                         continue;
                     }
                 }

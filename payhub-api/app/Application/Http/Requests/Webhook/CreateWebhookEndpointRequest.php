@@ -3,6 +3,7 @@
 /**
  * Requête de validation pour la création d'un endpoint webhook
  */
+
 namespace App\Application\Http\Requests\Webhook;
 
 use Illuminate\Foundation\Http\FormRequest;

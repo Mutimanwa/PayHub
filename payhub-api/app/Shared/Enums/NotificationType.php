@@ -3,6 +3,7 @@
 /**
  * Types de notifications
  */
+
 namespace App\Shared\Enums;
 
 enum NotificationType: string
@@ -29,6 +30,7 @@ enum NotificationType: string
 
     // Notifications système
     case SYSTEM_ALERT = 'system.alert';
+    case COMPANY_SUSPENDED = 'company.suspended';
     case MAINTENANCE = 'system.maintenance';
 
     /**
@@ -36,7 +38,7 @@ enum NotificationType: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PAYMENT_CREATED => 'Paiement créé',
             self::PAYMENT_SUCCEEDED => 'Paiement réussi',
             self::PAYMENT_FAILED => 'Paiement échoué',
@@ -50,6 +52,7 @@ enum NotificationType: string
             self::API_KEY_CREATED => 'Clé API créée',
             self::API_KEY_REVOKED => 'Clé API révoquée',
             self::SYSTEM_ALERT => 'Alerte système',
+            self::COMPANY_SUSPENDED => 'Compte marchand suspendu',
             self::MAINTENANCE => 'Maintenance système',
         };
     }
@@ -59,19 +62,19 @@ enum NotificationType: string
      */
     public function category(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PAYMENT_CREATED, self::PAYMENT_SUCCEEDED,
             self::PAYMENT_FAILED, self::PAYMENT_REFUNDED => 'payment',
-            
+
             self::REFUND_CREATED, self::REFUND_SUCCEEDED,
             self::REFUND_FAILED => 'refund',
-            
+
             self::WALLET_CREDITED, self::WALLET_DEBITED => 'wallet',
-            
+
             self::LOGIN_ALERT, self::API_KEY_CREATED,
             self::API_KEY_REVOKED => 'security',
-            
-            self::SYSTEM_ALERT, self::MAINTENANCE => 'system',
+
+            self::SYSTEM_ALERT, self::COMPANY_SUSPENDED, self::MAINTENANCE => 'system',
         };
     }
 
@@ -85,6 +88,7 @@ enum NotificationType: string
             self::REFUND_FAILED,
             self::LOGIN_ALERT,
             self::SYSTEM_ALERT,
+            self::COMPANY_SUSPENDED,
         ]);
     }
 }

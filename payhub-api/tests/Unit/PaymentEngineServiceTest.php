@@ -21,14 +21,13 @@ class PaymentEngineServiceTest extends TestCase
         $this->paymentService = app(PaymentEngineService::class);
     }
 
-    /** @test */
-    public function it_can_create_a_payment()
+    public function test_it_can_create_a_payment(): void
     {
         $company = Company::factory()->create();
 
         $data = [
             'company_id' => $company->id,
-            'amount' => 100.50,
+            'amount' => 10_050,
             'currency' => 'EUR',
             'customer_name' => 'John Doe',
             'customer_email' => 'john@example.com',
@@ -37,21 +36,22 @@ class PaymentEngineServiceTest extends TestCase
         $payment = $this->paymentService->createPayment($data);
 
         $this->assertInstanceOf(Payment::class, $payment);
-        $this->assertEquals(100.50, $payment->amount);
+        $this->assertSame(10_050, $payment->amount);
+        $this->assertSame(281, $payment->fee);
+        $this->assertSame(9_769, $payment->net_amount);
         $this->assertEquals('EUR', $payment->currency);
         $this->assertEquals('John Doe', $payment->customer_name);
-        $this->assertEquals(PaymentStatus::CREATED->value, $payment->status);
+        $this->assertSame(PaymentStatus::CREATED, $payment->status);
         $this->assertDatabaseHas('payments', ['reference' => $payment->reference]);
     }
 
-    /** @test */
-    public function it_generates_a_unique_reference()
+    public function test_it_generates_a_unique_reference(): void
     {
         $company = Company::factory()->create();
 
         $data = [
             'company_id' => $company->id,
-            'amount' => 100.50,
+            'amount' => 10_050,
         ];
 
         $payment1 = $this->paymentService->createPayment($data);
@@ -60,11 +60,10 @@ class PaymentEngineServiceTest extends TestCase
         $this->assertNotEquals($payment1->reference, $payment2->reference);
     }
 
-    /** @test */
-    public function it_can_get_a_payment_by_id()
+    public function test_it_can_get_a_payment_by_id(): void
     {
         $company = Company::factory()->create();
-        
+
         $payment = Payment::factory()->create([
             'company_id' => $company->id,
         ]);
@@ -74,8 +73,7 @@ class PaymentEngineServiceTest extends TestCase
         $this->assertEquals($payment->id, $foundPayment->id);
     }
 
-    /** @test */
-    public function it_returns_null_for_non_existent_payment()
+    public function test_it_returns_null_for_non_existent_payment(): void
     {
         $payment = $this->paymentService->getPayment(99999);
 

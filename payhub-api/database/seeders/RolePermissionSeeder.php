@@ -6,7 +6,6 @@ use App\Domain\Identity\Models\Permission;
 use App\Domain\Identity\Models\Role;
 use App\Shared\Enums\PermissionEnum;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
 
 class RolePermissionSeeder extends Seeder
 {
@@ -69,6 +68,35 @@ class RolePermissionSeeder extends Seeder
         ])->pluck('id');
         $admin->permissions()->sync($adminPermissions);
 
+        // Rôle Merchant Owner (propriétaire d'entreprise créé à l'onboarding) :
+        // toutes les permissions métier de SON entreprise, aucun pouvoir plateforme
+        // (ni gestion des providers/rôles globaux, ni suspension/suppression d'entreprise).
+        $merchantOwner = Role::firstOrCreate(
+            ['name' => 'merchant_owner'],
+            [
+                'name' => 'merchant_owner',
+                'description' => 'Propriétaire d\'entreprise marchande',
+            ]
+        );
+        $platformOnlyPermissions = [
+            PermissionEnum::CREATE_COMPANY->value,
+            PermissionEnum::DELETE_COMPANY->value,
+            PermissionEnum::SUSPEND_COMPANY->value,
+            PermissionEnum::CREATE_PROVIDER->value,
+            PermissionEnum::UPDATE_PROVIDER->value,
+            PermissionEnum::DELETE_PROVIDER->value,
+            PermissionEnum::CREATE_ROLE->value,
+            PermissionEnum::UPDATE_ROLE->value,
+            PermissionEnum::DELETE_ROLE->value,
+            PermissionEnum::ASSIGN_PERMISSIONS->value,
+            PermissionEnum::VIEW_SYSTEM_LOGS->value,
+            PermissionEnum::CONFIGURE_SYSTEM->value,
+            PermissionEnum::MANAGE_BACKUP->value,
+        ];
+        $merchantOwner->permissions()->sync(
+            Permission::whereNotIn('name', $platformOnlyPermissions)->pluck('id')
+        );
+
         // Rôle Manager
         $manager = Role::firstOrCreate(
             ['name' => 'manager'],
@@ -126,6 +154,38 @@ class RolePermissionSeeder extends Seeder
         ])->pluck('id');
         $viewer->permissions()->sync($viewerPermissions);
 
-        $this->command->info('Rôles et permissions créés avec succès.');
+        // Rôle Comptable (rapports, remboursements et audit en lecture)
+        $accountant = Role::firstOrCreate(
+            ['name' => 'accountant'],
+            [
+                'name' => 'accountant',
+                'description' => 'Comptable d\'entreprise',
+            ]
+        );
+        $accountant->permissions()->sync(
+            Permission::whereIn('name', [
+                PermissionEnum::VIEW_DASHBOARD->value,
+                PermissionEnum::VIEW_PAYMENTS->value,
+                PermissionEnum::EXPORT_PAYMENTS->value,
+                PermissionEnum::REFUND_PAYMENT->value,
+                PermissionEnum::VIEW_REPORTS->value,
+                PermissionEnum::GENERATE_REPORTS->value,
+                PermissionEnum::EXPORT_REPORTS->value,
+                PermissionEnum::VIEW_AUDIT_LOGS->value,
+            ])->pluck('id')
+        );
+
+        // Filet de sécurité : un rôle marchand ne doit jamais hériter des pouvoirs plateforme.
+        Role::whereNotIn('name', ['super_admin'])->each(function (Role $role) use ($platformOnlyPermissions): void {
+            $platformIds = Permission::whereIn('name', array_diff($platformOnlyPermissions, [
+                PermissionEnum::CREATE_COMPANY->value,
+            ]))->pluck('id');
+
+            if ($role->name !== 'admin') {
+                $role->permissions()->detach($platformIds);
+            }
+        });
+
+        $this->command?->info('Rôles et permissions créés avec succès.');
     }
 }

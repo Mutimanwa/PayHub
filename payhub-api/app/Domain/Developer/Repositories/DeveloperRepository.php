@@ -3,10 +3,10 @@
 /**
  * Repository pour les applications développeur
  */
+
 namespace App\Domain\Developer\Repositories;
 
 use App\Domain\Developer\Models\DeveloperApp;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 class DeveloperRepository

@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('merchant_webhook_endpoints', function (Blueprint $table) {
@@ -12,27 +13,10 @@ return new class extends Migration {
             $table->foreignId('company_id')->constrained()->cascadeOnDelete();
             $table->string('url');
             $table->text('secret');
-            $table->enum('environment', ['sandbox', 'production'])->default('sandbox');
+            $table->string('environment', 50)->default('sandbox');
             $table->json('events')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-        });
-
-        Schema::create('merchant_webhook_deliveries', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('company_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('payment_id')->nullable()->constrained()->nullOnDelete();
-            $table->string('event', 100)->nullable();
-            $table->json('payload')->nullable();
-            $table->integer('response_code')->nullable();
-            $table->longText('response_body')->nullable();
-            $table->text('error_message')->nullable();
-            $table->integer('attempts')->default(1);
-            $table->timestamp('next_retry_at')->nullable();
-            $table->enum('status', ['pending', 'delivered', 'failed'])->default('pending');
-            $table->timestamp('delivered_at')->nullable();
-            $table->timestamps();
-            $table->index(['status', 'next_retry_at']);
         });
 
         Schema::create('webhook_events', function (Blueprint $table) {
@@ -40,7 +24,7 @@ return new class extends Migration {
             $table->foreignId('company_id')->constrained()->cascadeOnDelete();
             $table->string('event_type', 100);
             $table->json('payload');
-            $table->enum('status', ['pending', 'processing', 'delivered', 'failed'])->default('pending');
+            $table->string('status', 50)->default('pending');
             $table->integer('attempts')->default(0);
             $table->integer('max_attempts')->default(5);
             $table->timestamps();
@@ -48,16 +32,42 @@ return new class extends Migration {
             $table->index(['company_id', 'status']);
         });
 
+        Schema::create('merchant_webhook_deliveries', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('company_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('payment_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('webhook_event_id')->nullable()->constrained('webhook_events')->cascadeOnDelete();
+            $table->foreignId('endpoint_id')->nullable()->constrained('merchant_webhook_endpoints')->cascadeOnDelete();
+            $table->string('event', 100)->nullable();
+            $table->json('payload')->nullable();
+            $table->integer('response_code')->nullable();
+            $table->longText('response_body')->nullable();
+            $table->text('error_message')->nullable();
+            $table->integer('attempts')->default(1);
+            $table->timestamp('next_retry_at')->nullable();
+            $table->string('status', 50)->default('pending');
+            $table->timestamp('delivered_at')->nullable();
+            $table->timestamps();
+            $table->index(['status', 'next_retry_at']);
+        });
+
         Schema::create('provider_webhooks', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('company_id')->nullable()->constrained()->cascadeOnDelete();
             $table->foreignId('provider_id')->nullable()->constrained()->cascadeOnDelete();
             $table->foreignId('payment_id')->nullable()->constrained()->nullOnDelete();
+            $table->string('external_event_id', 191)->nullable();
             $table->string('event', 100)->nullable();
             $table->json('payload');
-            $table->enum('status', ['received', 'processed', 'failed'])->default('received');
+            $table->string('status', 50)->default('received');
+            $table->timestamp('signature_verified_at')->nullable();
             $table->timestamp('received_at')->useCurrent();
+            $table->timestamp('processed_at')->nullable();
             $table->timestamps();
             $table->index('provider_id');
+            $table->index(['company_id', 'created_at']);
+            // Anti-rejeu / idempotence : un événement fournisseur n'est traité qu'une seule fois.
+            $table->unique(['provider_id', 'external_event_id'], 'uk_provider_webhook_event');
         });
 
         Schema::create('notifications', function (Blueprint $table) {
@@ -70,7 +80,7 @@ return new class extends Migration {
             $table->string('recipient', 255);
             $table->string('subject', 255)->nullable();
             $table->text('message')->nullable();
-            $table->enum('status', ['pending', 'sent', 'delivered', 'failed', 'retry'])->default('pending');
+            $table->string('status', 50)->default('pending');
             $table->timestamp('sent_at')->nullable();
             $table->timestamp('delivered_at')->nullable();
             $table->text('error_message')->nullable();
@@ -83,7 +93,7 @@ return new class extends Migration {
 
         Schema::create('notification_templates', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('company_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('company_id')->nullable()->constrained()->cascadeOnDelete();
             $table->string('name', 100);
             $table->string('type', 50);
             $table->string('channel', 50);
@@ -113,7 +123,7 @@ return new class extends Migration {
             $table->foreignId('company_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->string('action', 100)->nullable();
-            $table->string('resource', 100)->nullable();
+            $table->string('resource_type', 100)->nullable();
             $table->unsignedBigInteger('resource_id')->nullable();
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();
